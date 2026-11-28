@@ -117,6 +117,148 @@
         </div>
       </section>
 
+      <section class="insights-section" aria-labelledby="insights-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">PORTFOLIO SIGNALS</p>
+            <h2 id="insights-title">Insights</h2>
+          </div>
+        </div>
+        <div class="insights-grid">
+          <article class="insight-card" aria-labelledby="break-even-title">
+            <p class="eyebrow">BREAK-EVEN GAUGE</p>
+            <h3 id="break-even-title">Where SPY sits vs. your cost</h3>
+            <div class="insight-empty" id="break-even-empty">Add a buy lot and SPY price to compare your average buy with the market.</div>
+            <div id="break-even-content" hidden>
+              <div class="gauge-result" id="break-even-gauge" role="img" aria-label="SPY break-even comparison">
+                <strong id="break-even-percent"></strong>
+                <span id="break-even-caption"></span>
+              </div>
+              <div class="gauge-prices">
+                <span id="gauge-average-label"></span>
+                <span id="gauge-market-label"></span>
+              </div>
+              <div class="gauge-track" aria-hidden="true">
+                <span class="gauge-range" id="gauge-range"></span>
+                <span class="gauge-marker gauge-average-marker" id="gauge-average-marker"></span>
+                <span class="gauge-marker gauge-market-marker" id="gauge-market-marker"></span>
+              </div>
+              <div class="gauge-safety">
+                <span class="insight-label">SAFETY CUSHION</span>
+                <strong id="safety-cushion"></strong>
+                <span id="safety-caption"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="insight-card" aria-labelledby="return-breakdown-title">
+            <p class="eyebrow">RETURN BREAKDOWN</p>
+            <h3 id="return-breakdown-title">Where your return came from</h3>
+            <div class="return-bar" id="return-bar" role="img" aria-label="Return breakdown bar">
+              <span class="return-bar-invested" id="return-bar-invested"></span>
+              <span class="return-bar-gain" id="return-bar-gain"></span>
+              <span class="return-bar-dividends" id="return-bar-dividends"></span>
+            </div>
+            <dl class="return-rows">
+              <div><dt>Invested</dt><dd id="breakdown-invested"></dd></div>
+              <div><dt>Share gain / loss</dt><dd id="breakdown-gain"></dd></div>
+              <div><dt>Dividends</dt><dd id="breakdown-dividends"></dd></div>
+              <div class="return-total"><dt>Total made</dt><dd id="breakdown-total"></dd></div>
+            </dl>
+            <div class="return-ils">
+              <span class="insight-label">TOTAL MADE IN ILS</span>
+              <strong id="breakdown-ils"></strong>
+            </div>
+            <p class="insight-empty" id="return-breakdown-empty" hidden>Add buy lots or dividends to see your return breakdown.</p>
+          </article>
+
+          <article class="insight-card dividend-calendar-card" aria-labelledby="dividend-calendar-title">
+            <div class="insight-card-title-row">
+              <div>
+                <p class="eyebrow">DIVIDEND CALENDAR</p>
+                <h3 id="dividend-calendar-title">Dividend calendar</h3>
+              </div>
+              <div class="year-switcher" id="dividend-year-switcher" hidden>
+                <button class="year-button" id="dividend-year-previous" type="button" aria-label="Show previous dividend year">‹</button>
+                <span id="dividend-calendar-year"></span>
+                <button class="year-button" id="dividend-year-next" type="button" aria-label="Show next dividend year">›</button>
+              </div>
+            </div>
+            <div class="dividend-bars" id="dividend-bars" role="img" aria-label="Monthly dividend payments"></div>
+            <p class="insight-empty" id="dividend-calendar-empty" hidden>Log a dividend to see monthly payouts.</p>
+            <div class="dividend-summary">
+              <div>
+                <span class="insight-label">RECEIVED SO FAR</span>
+                <strong id="dividend-received"></strong>
+                <span id="dividend-payout-count"></span>
+              </div>
+              <div class="next-payout" id="next-payout" hidden>
+                <span class="insight-label">NEXT, BY PATTERN</span>
+                <strong id="next-payout-date"></strong>
+                <span>Estimate based on logged payout spacing</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="insight-card buying-streak-card" aria-labelledby="buying-streak-title">
+            <p class="eyebrow">BUYING STREAK</p>
+            <h3 id="buying-streak-title">Your buy history by month</h3>
+            <div class="buy-heatmap" id="buy-heatmap" role="group" aria-label="Monthly buy activity"></div>
+            <p class="insight-empty" id="buying-streak-empty" hidden>Add a buy lot to start your monthly activity history.</p>
+            <div class="streak-summary">
+              <div>
+                <span class="insight-label">STREAK</span>
+                <strong id="buy-streak"></strong>
+              </div>
+              <div>
+                <span class="insight-label">MONTHS WITH A BUY</span>
+                <strong id="buy-months-count"></strong>
+              </div>
+            </div>
+            <p class="buy-count-caption" id="buy-count-caption"></p>
+          </article>
+
+          <article class="insight-card goal-card" aria-labelledby="goal-title">
+            <p class="eyebrow">GOAL RING</p>
+            <h3 id="goal-title">Progress to your goal</h3>
+            <div class="goal-empty" id="goal-empty">
+              <p>Set a portfolio value goal to track your progress.</p>
+              <button class="goal-button" id="goal-set-button" type="button">Set a goal</button>
+            </div>
+            <div class="goal-progress" id="goal-progress" hidden>
+              <div class="goal-ring-wrap">
+                <svg class="goal-ring" id="goal-ring" viewBox="0 0 160 160" role="img" aria-label="Goal progress">
+                  <circle class="goal-ring-track" cx="80" cy="80" r="58"></circle>
+                  <circle class="goal-ring-value" id="goal-ring-value" cx="80" cy="80" r="58"></circle>
+                </svg>
+                <div class="goal-ring-center">
+                  <strong id="goal-percent"></strong>
+                  <span>of goal</span>
+                </div>
+              </div>
+              <p class="goal-current"><strong id="goal-current-value"></strong> <span>of</span> <strong id="goal-target-value"></strong></p>
+              <p class="goal-reached" id="goal-reached" hidden>✓ Goal reached</p>
+              <div class="goal-lower-row">
+                <div>
+                  <span class="insight-label" id="goal-left-label">LEFT TO GO</span>
+                  <strong id="goal-left-value"></strong>
+                </div>
+                <button class="goal-button" id="goal-edit-button" type="button">Edit goal</button>
+              </div>
+            </div>
+            <form class="goal-form" id="goal-form" hidden>
+              <label for="goal-amount">Portfolio value goal <span>USD</span></label>
+              <div class="goal-form-row">
+                <span>$</span>
+                <input id="goal-amount" type="number" min="0.01" step="any" inputmode="decimal" required aria-label="Portfolio value goal in US dollars">
+                <button class="goal-button goal-save-button" type="submit">Save</button>
+                <button class="goal-cancel-button" id="goal-cancel-button" type="button">Cancel</button>
+              </div>
+            </form>
+          </article>
+        </div>
+      </section>
+
       <section class="holdings-section" aria-labelledby="holdings-title">
         <div class="section-heading">
           <div>

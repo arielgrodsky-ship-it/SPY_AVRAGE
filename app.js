@@ -33,6 +33,60 @@ const elements = {
   dividendEmpty: document.querySelector('#dividend-empty'),
   chartTooltip: document.querySelector('#chart-tooltip'),
   returnDirection: document.querySelector('#return-direction'),
+  breakEvenEmpty: document.querySelector('#break-even-empty'),
+  breakEvenContent: document.querySelector('#break-even-content'),
+  breakEvenGauge: document.querySelector('#break-even-gauge'),
+  breakEvenPercent: document.querySelector('#break-even-percent'),
+  breakEvenCaption: document.querySelector('#break-even-caption'),
+  gaugeAverageLabel: document.querySelector('#gauge-average-label'),
+  gaugeMarketLabel: document.querySelector('#gauge-market-label'),
+  gaugeRange: document.querySelector('#gauge-range'),
+  gaugeAverageMarker: document.querySelector('#gauge-average-marker'),
+  gaugeMarketMarker: document.querySelector('#gauge-market-marker'),
+  safetyCushion: document.querySelector('#safety-cushion'),
+  safetyCaption: document.querySelector('#safety-caption'),
+  returnBar: document.querySelector('#return-bar'),
+  returnBarInvested: document.querySelector('#return-bar-invested'),
+  returnBarGain: document.querySelector('#return-bar-gain'),
+  returnBarDividends: document.querySelector('#return-bar-dividends'),
+  breakdownInvested: document.querySelector('#breakdown-invested'),
+  breakdownGain: document.querySelector('#breakdown-gain'),
+  breakdownDividends: document.querySelector('#breakdown-dividends'),
+  breakdownTotal: document.querySelector('#breakdown-total'),
+  breakdownIls: document.querySelector('#breakdown-ils'),
+  returnBreakdownEmpty: document.querySelector('#return-breakdown-empty'),
+  dividendBars: document.querySelector('#dividend-bars'),
+  dividendCalendarEmpty: document.querySelector('#dividend-calendar-empty'),
+  dividendCalendarTitle: document.querySelector('#dividend-calendar-title'),
+  dividendYearSwitcher: document.querySelector('#dividend-year-switcher'),
+  dividendYearPrevious: document.querySelector('#dividend-year-previous'),
+  dividendYearNext: document.querySelector('#dividend-year-next'),
+  dividendCalendarYear: document.querySelector('#dividend-calendar-year'),
+  dividendReceived: document.querySelector('#dividend-received'),
+  dividendPayoutCount: document.querySelector('#dividend-payout-count'),
+  nextPayout: document.querySelector('#next-payout'),
+  nextPayoutDate: document.querySelector('#next-payout-date'),
+  buyHeatmap: document.querySelector('#buy-heatmap'),
+  buyingStreakEmpty: document.querySelector('#buying-streak-empty'),
+  buyStreak: document.querySelector('#buy-streak'),
+  buyMonthsCount: document.querySelector('#buy-months-count'),
+  buyCountCaption: document.querySelector('#buy-count-caption'),
+  goalEmpty: document.querySelector('#goal-empty'),
+  goalProgress: document.querySelector('#goal-progress'),
+  goalRing: document.querySelector('#goal-ring'),
+  goalRingValue: document.querySelector('#goal-ring-value'),
+  goalPercent: document.querySelector('#goal-percent'),
+  goalCurrentValue: document.querySelector('#goal-current-value'),
+  goalTargetValue: document.querySelector('#goal-target-value'),
+  goalReached: document.querySelector('#goal-reached'),
+  goalLeftLabel: document.querySelector('#goal-left-label'),
+  goalLeftValue: document.querySelector('#goal-left-value'),
+  goalSetButton: document.querySelector('#goal-set-button'),
+  goalEditButton: document.querySelector('#goal-edit-button'),
+  goalForm: document.querySelector('#goal-form'),
+  goalAmount: document.querySelector('#goal-amount'),
+  goalCancelButton: document.querySelector('#goal-cancel-button'),
+  goalSaveButton: document.querySelector('.goal-save-button'),
   toastRegion: document.querySelector('#toast-region'),
   signInButton: document.querySelector('#sign-in-button'),
   signInMessage: document.querySelector('#sign-in-message'),
@@ -57,6 +111,7 @@ let cloudInitialReadTimer = null;
 let cloudListenerGeneration = 0;
 let pendingCloudSnapshot = null;
 let accountSwitchApproved = false;
+let selectedDividendYear = null;
 
 function setSyncStatus(message, stateName = 'idle', title = '') {
   elements.syncStatus.textContent = message;
@@ -148,10 +203,12 @@ function loadState() {
     const buys = Array.isArray(saved?.buys) ? saved.buys.filter(isValidBuy) : [];
     if (buys.length !== (saved?.buys?.length ?? 0)) throw new Error('Some saved buy lots could not be read');
     if (!isValidQuote(saved?.currentPrice) || !isValidQuote(saved?.exchangeRate)) throw new Error('Invalid saved market values');
+    if (!isValidGoal(saved?.goalAmount)) throw new Error('Invalid saved portfolio goal');
     return {
       buys,
       currentPrice: saved?.currentPrice ?? '',
       exchangeRate: saved?.exchangeRate ?? '',
+      ...(saved?.goalAmount === undefined ? {} : { goalAmount: saved.goalAmount }),
       quoteUpdatedAt: Number.isFinite(saved?.quoteUpdatedAt) ? saved.quoteUpdatedAt : null,
       exchangeRateUpdatedAt: Number.isFinite(saved?.exchangeRateUpdatedAt) ? saved.exchangeRateUpdatedAt : null,
       updatedAt: Number.isFinite(saved?.updatedAt) ? saved.updatedAt : 0,
@@ -212,6 +269,9 @@ function updateSaveStatus() {
   for (const input of elements.form.querySelectorAll('input')) input.disabled = !stateWritable;
   for (const input of elements.dividendForm.querySelectorAll('input')) input.disabled = !dividendsWritable;
   for (const input of [elements.currentPrice, elements.exchangeRate]) input.disabled = !stateWritable;
+  for (const control of [elements.goalSetButton, elements.goalEditButton, elements.goalAmount, elements.goalSaveButton, elements.goalCancelButton]) {
+    control.disabled = !stateWritable;
+  }
   elements.clearAll.disabled = !stateWritable;
 }
 
@@ -232,6 +292,7 @@ function currentTrackerData() {
     dividends: dividends.map((dividend) => Number.isFinite(dividend.updatedAt) ? dividend : { ...dividend, updatedAt: recordUpdatedAt }),
     currentPrice: state.currentPrice,
     exchangeRate: state.exchangeRate,
+    ...(state.goalAmount === undefined ? {} : { goalAmount: state.goalAmount }),
     quoteUpdatedAt: state.quoteUpdatedAt,
     exchangeRateUpdatedAt: state.exchangeRateUpdatedAt,
     updatedAt: Number.isFinite(state.updatedAt) ? state.updatedAt : 0,
@@ -245,6 +306,7 @@ function normalizeCloudData(data) {
   if (!Array.isArray(rawBuys) || !rawBuys.every(isValidBuy)) throw new Error('The cloud tracker contains invalid buy lots.');
   if (!Array.isArray(rawDividends) || !rawDividends.every(isValidDividend)) throw new Error('The cloud tracker contains invalid dividends.');
   if (!isValidQuote(data.currentPrice) || !isValidQuote(data.exchangeRate)) throw new Error('The cloud tracker contains invalid market settings.');
+  if (!isValidGoal(data.goalAmount)) throw new Error('The cloud tracker contains an invalid portfolio goal.');
   const updatedAt = timestampValue(data.updatedAt) || timestampValue(data.clientUpdatedAt);
   const recordUpdatedAt = updatedAt || 1;
   return {
@@ -252,6 +314,7 @@ function normalizeCloudData(data) {
     dividends: rawDividends.map((dividend) => Number.isFinite(dividend.updatedAt) ? dividend : { ...dividend, updatedAt: recordUpdatedAt }),
     currentPrice: data.currentPrice ?? '',
     exchangeRate: data.exchangeRate ?? '',
+    ...(data.goalAmount === undefined ? {} : { goalAmount: data.goalAmount }),
     quoteUpdatedAt: Number.isFinite(data.quoteUpdatedAt) ? data.quoteUpdatedAt : null,
     exchangeRateUpdatedAt: Number.isFinite(data.exchangeRateUpdatedAt) ? data.exchangeRateUpdatedAt : null,
     updatedAt,
@@ -355,6 +418,7 @@ function stableTrackerData(data) {
   return JSON.stringify(sortObjectKeys({
     currentPrice: data.currentPrice,
     exchangeRate: data.exchangeRate,
+    ...(data.goalAmount === undefined ? {} : { goalAmount: data.goalAmount }),
     quoteUpdatedAt: data.quoteUpdatedAt,
     exchangeRateUpdatedAt: data.exchangeRateUpdatedAt,
     buys: [...data.buys].sort((first, second) => first.id.localeCompare(second.id)),
@@ -380,6 +444,7 @@ function persistLocalTrackerData(data, options = {}) {
       buys: data.buys,
       currentPrice: data.currentPrice,
       exchangeRate: data.exchangeRate,
+      ...(data.goalAmount === undefined ? {} : { goalAmount: data.goalAmount }),
       quoteUpdatedAt: data.quoteUpdatedAt,
       exchangeRateUpdatedAt: data.exchangeRateUpdatedAt,
       updatedAt: data.updatedAt,
@@ -408,6 +473,7 @@ function persistLocalTrackerData(data, options = {}) {
     buys: data.buys,
     currentPrice: data.currentPrice,
     exchangeRate: data.exchangeRate,
+    ...(data.goalAmount === undefined ? {} : { goalAmount: data.goalAmount }),
     quoteUpdatedAt: data.quoteUpdatedAt,
     exchangeRateUpdatedAt: data.exchangeRateUpdatedAt,
     updatedAt: data.updatedAt,
@@ -1273,7 +1339,283 @@ function render() {
   elements.dividendEmpty.classList.toggle('visible', noDividends);
   elements.dividendEmpty.hidden = !noDividends;
   elements.dividendList.hidden = noDividends;
+  renderInsights({
+    currentPrice,
+    activeBuys,
+    activeDividends,
+    shares,
+    invested,
+    currentValue,
+    shareGain: profit,
+    dividendsTotal,
+    totalProfit,
+    totalProfitIls: profitIls + dividendsTotal * exchangeRate,
+  });
   drawPriceChart();
+}
+
+function renderInsights(data) {
+  renderBreakEven(data);
+  renderReturnBreakdown(data);
+  renderDividendCalendar(data.activeDividends, data.dividendsTotal);
+  renderBuyingStreak(data.activeBuys);
+  renderGoal(data.currentValue);
+}
+
+function renderBreakEven({ currentPrice, shares, invested }) {
+  const averageBuy = shares ? invested / shares : 0;
+  const canCompare = shares > 0 && currentPrice > 0;
+  elements.breakEvenEmpty.hidden = canCompare;
+  elements.breakEvenContent.hidden = !canCompare;
+  if (!canCompare) {
+    elements.breakEvenGauge.setAttribute('aria-label', 'Break-even comparison unavailable');
+    return;
+  }
+
+  const difference = (currentPrice / averageBuy - 1) * 100;
+  const isPositive = difference >= 0;
+  const cushion = (1 - averageBuy / currentPrice) * 100;
+  const breakEvenGap = ((averageBuy / currentPrice - 1) * 100).toFixed(1);
+  const lower = Math.min(averageBuy, currentPrice) * 0.95;
+  const upper = Math.max(averageBuy, currentPrice) * 1.05;
+  const position = (value) => Math.max(0, Math.min(100, ((value - lower) / (upper - lower)) * 100));
+  const averagePosition = position(averageBuy);
+  const marketPosition = position(currentPrice);
+
+  elements.breakEvenGauge.classList.toggle('negative', !isPositive);
+  elements.breakEvenPercent.textContent = difference === 0
+    ? '0.0%'
+    : `${isPositive ? '+' : '−'}${Math.abs(difference).toFixed(1)}%`;
+  elements.breakEvenCaption.textContent = difference === 0
+    ? 'SPY is at your average buy'
+    : `${Math.abs(difference).toFixed(1)}% ${isPositive ? 'above' : 'below'} your average buy`;
+  elements.gaugeAverageLabel.textContent = `Average ${money(averageBuy)}`;
+  elements.gaugeMarketLabel.textContent = `Market ${money(currentPrice)}`;
+  elements.gaugeMarketLabel.classList.toggle('negative', !isPositive);
+  elements.gaugeAverageMarker.style.left = `${averagePosition}%`;
+  elements.gaugeMarketMarker.style.left = `${marketPosition}%`;
+  elements.gaugeRange.style.left = `${Math.min(averagePosition, marketPosition)}%`;
+  elements.gaugeRange.style.width = `${Math.abs(marketPosition - averagePosition)}%`;
+  elements.gaugeRange.parentElement.classList.toggle('negative', !isPositive);
+  elements.safetyCushion.textContent = isPositive
+    ? `${cushion.toFixed(1)}%`
+    : `+${breakEvenGap}%`;
+  elements.safetyCushion.parentElement.classList.toggle('negative', !isPositive);
+  elements.safetyCushion.previousElementSibling.textContent = isPositive ? 'SAFETY CUSHION' : 'BREAK-EVEN GAP';
+  elements.safetyCaption.textContent = isPositive
+    ? `SPY can fall to ${money(averageBuy)} before you're at a loss.`
+    : `SPY needs +${breakEvenGap}% to break even at ${money(averageBuy)}.`;
+  elements.breakEvenGauge.setAttribute(
+    'aria-label',
+    `SPY is ${Math.abs(difference).toFixed(1)} percent ${isPositive ? 'above' : 'below'} your average buy of ${money(averageBuy)}; current market price ${money(currentPrice)}.`,
+  );
+}
+
+function renderReturnBreakdown({ activeBuys, activeDividends, invested, shareGain, dividendsTotal, totalProfit, totalProfitIls }) {
+  const componentsTotal = invested + Math.abs(shareGain) + dividendsTotal;
+  const widths = componentsTotal > 0
+    ? [invested, Math.abs(shareGain), dividendsTotal].map((value) => (value / componentsTotal) * 100)
+    : [0, 0, 0];
+  elements.returnBarInvested.style.width = `${widths[0]}%`;
+  elements.returnBarGain.style.width = `${widths[1]}%`;
+  elements.returnBarGain.classList.toggle('negative', shareGain < 0);
+  elements.returnBarDividends.style.width = `${widths[2]}%`;
+  elements.breakdownInvested.textContent = money(invested);
+  elements.breakdownGain.textContent = signedMoney(shareGain);
+  elements.breakdownGain.classList.toggle('negative', shareGain < 0);
+  elements.breakdownGain.classList.toggle('positive', shareGain > 0);
+  elements.breakdownGain.parentElement.classList.toggle('negative', shareGain < 0);
+  elements.breakdownDividends.textContent = signedMoney(dividendsTotal);
+  elements.breakdownTotal.textContent = signedMoney(totalProfit);
+  elements.breakdownTotal.classList.toggle('negative', totalProfit < 0);
+  elements.breakdownIls.textContent = signedMoney(totalProfitIls, 'ILS');
+  elements.breakdownIls.classList.toggle('negative', totalProfitIls < 0);
+  elements.returnBar.setAttribute(
+    'aria-label',
+    `Invested ${money(invested)}, share gain or loss ${signedMoney(shareGain)}, dividends ${signedMoney(dividendsTotal)}.`,
+  );
+  elements.returnBreakdownEmpty.hidden = activeBuys.length > 0 || activeDividends.length > 0;
+}
+
+function dividendYears(activeDividends) {
+  return [...new Set(activeDividends.map((dividend) => Number(dividend.date.slice(0, 4))))]
+    .sort((first, second) => first - second);
+}
+
+function monthLabel(year, month, options = { month: 'long' }) {
+  return new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month, 1)));
+}
+
+function estimateNextDividend(activeDividends) {
+  if (activeDividends.length < 3) return null;
+  const ordered = [...activeDividends].sort((first, second) => first.date.localeCompare(second.date));
+  const dates = ordered.map((dividend) => new Date(`${dividend.date}T00:00:00Z`).getTime());
+  const gaps = dates.slice(1).map((date, index) => Math.round((date - dates[index]) / 86400000));
+  const monthGaps = ordered.slice(1).map((dividend, index) => {
+    const previous = ordered[index].date;
+    return (Number(dividend.date.slice(0, 4)) - Number(previous.slice(0, 4))) * 12
+      + Number(dividend.date.slice(5, 7)) - Number(previous.slice(5, 7));
+  });
+  if (gaps.some((gap) => gap < 75 || gap > 105)
+    || monthGaps.some((gap) => gap < 2 || gap > 4)
+    || Math.max(...gaps) - Math.min(...gaps) > 21) return null;
+  const sortedGaps = [...gaps].sort((first, second) => first - second);
+  const typicalGap = sortedGaps[Math.floor(sortedGaps.length / 2)];
+  return new Date(dates[dates.length - 1] + typicalGap * 86400000);
+}
+
+function renderDividendCalendar(activeDividends, dividendsTotal) {
+  const years = dividendYears(activeDividends);
+  const currentYear = new Date().getFullYear();
+  if (years.length && !years.includes(selectedDividendYear)) {
+    selectedDividendYear = years.includes(currentYear) ? currentYear : years[years.length - 1];
+  }
+  elements.dividendYearSwitcher.hidden = years.length < 2;
+  elements.dividendCalendarTitle.textContent = years.length ? `Dividends ${selectedDividendYear}` : 'Dividend calendar';
+  elements.dividendCalendarEmpty.hidden = activeDividends.length > 0;
+  elements.dividendBars.hidden = activeDividends.length === 0;
+  elements.dividendReceived.textContent = money(dividendsTotal);
+  elements.dividendPayoutCount.textContent = `${activeDividends.length} ${activeDividends.length === 1 ? 'payout' : 'payouts'} logged`;
+
+  const selectedIndex = years.indexOf(selectedDividendYear);
+  elements.dividendCalendarYear.textContent = String(selectedDividendYear || currentYear);
+  elements.dividendYearPrevious.disabled = selectedIndex <= 0;
+  elements.dividendYearNext.disabled = selectedIndex < 0 || selectedIndex >= years.length - 1;
+  elements.dividendBars.replaceChildren();
+  if (years.length) {
+    const monthlyTotals = Array(12).fill(0);
+    for (const dividend of activeDividends) {
+      if (Number(dividend.date.slice(0, 4)) === selectedDividendYear) {
+        monthlyTotals[Number(dividend.date.slice(5, 7)) - 1] += dividend.amount;
+      }
+    }
+    const maximum = Math.max(...monthlyTotals);
+    const accessibleMonths = [];
+    for (let month = 0; month < 12; month += 1) {
+      const column = document.createElement('div');
+      column.className = 'dividend-month';
+      const amount = document.createElement('span');
+      amount.className = 'dividend-month-amount';
+      amount.textContent = monthlyTotals[month] ? money(monthlyTotals[month]) : '';
+      const track = document.createElement('span');
+      track.className = 'dividend-month-track';
+      const bar = document.createElement('span');
+      bar.className = 'dividend-month-bar';
+      bar.style.height = maximum ? `${(monthlyTotals[month] / maximum) * 100}%` : '0%';
+      track.append(bar);
+      const label = document.createElement('span');
+      label.className = 'dividend-month-label';
+      label.textContent = monthLabel(selectedDividendYear, month, { month: 'narrow' });
+      column.append(amount, track, label);
+      elements.dividendBars.append(column);
+      accessibleMonths.push(`${monthLabel(selectedDividendYear, month)} ${selectedDividendYear}: ${money(monthlyTotals[month])}`);
+    }
+    elements.dividendBars.setAttribute('aria-label', `Monthly dividend payments: ${accessibleMonths.join('; ')}`);
+  } else {
+    elements.dividendBars.removeAttribute('aria-label');
+  }
+
+  const estimatedDate = estimateNextDividend(activeDividends);
+  elements.nextPayout.hidden = !estimatedDate;
+  elements.nextPayoutDate.textContent = estimatedDate
+    ? `~ ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(estimatedDate)}`
+    : '';
+}
+
+function renderBuyingStreak(activeBuys) {
+  elements.buyHeatmap.replaceChildren();
+  elements.buyingStreakEmpty.hidden = activeBuys.length > 0;
+  elements.buyHeatmap.hidden = activeBuys.length === 0;
+  if (!activeBuys.length) {
+    elements.buyStreak.textContent = '0 months';
+    elements.buyMonthsCount.textContent = '0 of 0';
+    elements.buyCountCaption.textContent = '0 buys total';
+    return;
+  }
+
+  const firstBuy = activeBuys.reduce((earliest, buy) => (buy.date < earliest ? buy.date : earliest), activeBuys[0].date);
+  const today = new Date();
+  const firstOrdinal = Number(firstBuy.slice(0, 4)) * 12 + Number(firstBuy.slice(5, 7)) - 1;
+  const currentOrdinal = today.getFullYear() * 12 + today.getMonth();
+  const monthCount = Math.max(0, currentOrdinal - firstOrdinal + 1);
+  const buysByMonth = new Map();
+  for (const buy of activeBuys) {
+    const ordinal = Number(buy.date.slice(0, 4)) * 12 + Number(buy.date.slice(5, 7)) - 1;
+    buysByMonth.set(ordinal, (buysByMonth.get(ordinal) || 0) + 1);
+  }
+
+  const firstYear = Math.floor(firstOrdinal / 12);
+  const lastYear = Math.floor(currentOrdinal / 12);
+  const header = [
+    { text: '', className: 'heatmap-corner' },
+    ...Array.from({ length: 12 }, (_, month) => ({
+      text: monthLabel(2020, month, { month: 'narrow' }),
+      className: 'heatmap-month',
+    })),
+  ];
+  for (const item of header) {
+    const label = document.createElement('span');
+    label.className = item.className;
+    label.textContent = item.text;
+    elements.buyHeatmap.append(label);
+  }
+  for (let year = firstYear; year <= lastYear; year += 1) {
+    const yearLabel = document.createElement('span');
+    yearLabel.className = 'heatmap-year';
+    yearLabel.textContent = String(year);
+    elements.buyHeatmap.append(yearLabel);
+    for (let month = 0; month < 12; month += 1) {
+      const ordinal = year * 12 + month;
+      const buys = buysByMonth.get(ordinal) || 0;
+      const inRange = ordinal >= firstOrdinal && ordinal <= currentOrdinal;
+      const cell = document.createElement('span');
+      cell.className = `heatmap-cell ${inRange ? `level-${Math.min(buys, 2)}` : 'inactive'}`;
+      cell.setAttribute('role', 'img');
+      const monthName = monthLabel(year, month);
+      cell.setAttribute(
+        'aria-label',
+        inRange
+          ? `${monthName} ${year}: ${buys} ${buys === 1 ? 'buy' : 'buys'}`
+          : `${monthName} ${year}: ${ordinal < firstOrdinal ? 'before first buy' : 'after current month'}`,
+      );
+      elements.buyHeatmap.append(cell);
+    }
+  }
+
+  let streak = 0;
+  let checkOrdinal = currentOrdinal;
+  if (!buysByMonth.has(checkOrdinal)) checkOrdinal -= 1;
+  while (checkOrdinal >= firstOrdinal && buysByMonth.has(checkOrdinal)) {
+    streak += 1;
+    checkOrdinal -= 1;
+  }
+  let monthsWithBuy = 0;
+  for (let ordinal = firstOrdinal; ordinal <= currentOrdinal; ordinal += 1) {
+    if (buysByMonth.has(ordinal)) monthsWithBuy += 1;
+  }
+  elements.buyStreak.textContent = `${streak} ${streak === 1 ? 'month' : 'months'}`;
+  elements.buyMonthsCount.textContent = `${monthsWithBuy} of ${monthCount}`;
+  elements.buyCountCaption.textContent = `${activeBuys.length} ${activeBuys.length === 1 ? 'buy' : 'buys'} total`;
+}
+
+function renderGoal(currentValue) {
+  const goal = state.goalAmount;
+  elements.goalEmpty.hidden = Boolean(goal);
+  elements.goalProgress.hidden = !goal;
+  if (!goal) return;
+
+  const percentage = Math.min(100, Math.max(0, (currentValue / goal) * 100));
+  const circumference = 2 * Math.PI * 58;
+  elements.goalRingValue.style.strokeDasharray = `${circumference}`;
+  elements.goalRingValue.style.strokeDashoffset = `${circumference * (1 - percentage / 100)}`;
+  elements.goalPercent.textContent = `${Math.round(percentage)}%`;
+  elements.goalCurrentValue.textContent = money(currentValue);
+  elements.goalTargetValue.textContent = money(goal);
+  const reached = currentValue >= goal;
+  elements.goalReached.hidden = !reached;
+  elements.goalLeftLabel.textContent = reached ? 'GOAL REACHED' : 'LEFT TO GO';
+  elements.goalLeftValue.textContent = money(Math.max(0, goal - currentValue));
+  elements.goalRing.setAttribute('aria-label', `${Math.round(percentage)} percent of goal; current value ${money(currentValue)} of ${money(goal)}.`);
 }
 
 function exportBackup() {
@@ -1302,6 +1644,10 @@ function isValidQuote(value) {
   if (typeof value !== 'string' && typeof value !== 'number') return false;
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0;
+}
+
+function isValidGoal(value) {
+  return value === undefined || (Number.isFinite(value) && value > 0);
 }
 
 function validateBackup(data) {
@@ -1388,6 +1734,7 @@ async function importBackup(file) {
         buys: replacementBuys,
         currentPrice: backup.currentPrice,
         exchangeRate: backup.exchangeRate,
+        ...(state.goalAmount === undefined ? {} : { goalAmount: state.goalAmount }),
         quoteUpdatedAt: backup.quoteUpdatedAt,
         exchangeRateUpdatedAt: backup.exchangeRateUpdatedAt,
       }
@@ -1475,6 +1822,49 @@ elements.clearAll.addEventListener('click', () => {
 elements.toggleBuyList.addEventListener('click', () => {
   showAllBuys = !showAllBuys;
   render();
+});
+
+elements.dividendYearPrevious.addEventListener('click', () => {
+  const years = dividendYears(dividends.filter((dividend) => !dividend.deleted));
+  const index = years.indexOf(selectedDividendYear);
+  if (index > 0) {
+    selectedDividendYear = years[index - 1];
+    render();
+  }
+});
+
+elements.dividendYearNext.addEventListener('click', () => {
+  const years = dividendYears(dividends.filter((dividend) => !dividend.deleted));
+  const index = years.indexOf(selectedDividendYear);
+  if (index >= 0 && index < years.length - 1) {
+    selectedDividendYear = years[index + 1];
+    render();
+  }
+});
+
+function openGoalForm() {
+  elements.goalAmount.value = state.goalAmount || '';
+  elements.goalForm.hidden = false;
+  elements.goalAmount.focus();
+}
+
+function closeGoalForm() {
+  elements.goalForm.hidden = true;
+  elements.goalAmount.value = state.goalAmount || '';
+}
+
+elements.goalSetButton.addEventListener('click', openGoalForm);
+elements.goalEditButton.addEventListener('click', openGoalForm);
+elements.goalCancelButton.addEventListener('click', closeGoalForm);
+elements.goalForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const goal = Number.parseFloat(elements.goalAmount.value);
+  if (!Number.isFinite(goal) || goal <= 0) return;
+  state.goalAmount = goal;
+  if (saveState()) {
+    closeGoalForm();
+    render();
+  }
 });
 
 elements.exportBackup.addEventListener('click', exportBackup);

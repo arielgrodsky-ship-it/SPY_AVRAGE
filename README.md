@@ -9,6 +9,7 @@ A browser-based tracker for SPY buy lots, portfolio value, and estimated returns
 - The estimated Israeli capital-gains tax applies 25% to gains remaining after the purchase-to-current USD / ILS adjustment. This is only an estimate: it does not fetch CPI data, account for fees or other tax rules, or replace professional tax advice.
 - Log dividend amounts as received to include them in total returns. Reinvested is recorded for reference and does not change share counts; add a buy lot separately when shares are purchased.
 - A chart shows cumulative average cost, individual purchase prices, and the current SPY price.
+- Insights summarize break-even, returns, dividend timing, and monthly buying activity. An optional portfolio-value goal is stored with tracker settings and included in the existing Firestore sync; no goal is set by default. Version-1 JSON backups remain unchanged and do not include the goal.
 
 The original `fieldnotes.spy-tracker.v1` browser-storage key remains in use for buys and market settings. Dividends are stored separately under `fieldnotes.spy-tracker.dividends.v1`.
 
