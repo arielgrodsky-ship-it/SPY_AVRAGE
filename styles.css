@@ -227,7 +227,6 @@ h1 { margin-bottom: 9px; font: 700 34px/1.15 var(--font); letter-spacing: -.5px;
 .portfolio-strip { display: flex; min-height: 76px; align-items: center; gap: 25px; margin-top: 15px; padding: 16px 20px; }
 .portfolio-item { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
 .current-value-item { align-items: flex-start; flex-direction: column; gap: 4px; }
-.portfolio-subline { color: var(--text-2); font: 11px/1.35 var(--font); white-space: nowrap; }
 .strip-label { color: var(--text-2); font: 700 11px var(--font); letter-spacing: 1.5px; }
 .portfolio-item strong { color: var(--text); font: 700 14px var(--font); }
 .strip-divider { height: 25px; border-left: 1px solid rgba(255,255,255,.2); }

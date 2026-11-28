@@ -53,7 +53,6 @@ const elements = {
   returnBarDividends: document.querySelector('#return-bar-dividends'),
   breakdownInvested: document.querySelector('#breakdown-invested'),
   breakdownGain: document.querySelector('#breakdown-gain'),
-  breakdownDividends: document.querySelector('#breakdown-dividends'),
   breakdownTotal: document.querySelector('#breakdown-total'),
   breakdownIls: document.querySelector('#breakdown-ils'),
   returnBreakdownEmpty: document.querySelector('#return-breakdown-empty'),
@@ -1250,7 +1249,6 @@ function render() {
   document.querySelector('#shares-caption').textContent = `Across ${totalShares.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${totalShares === 1 ? 'share' : 'shares'}`;
   document.querySelector('#invested-value').textContent = money(invested);
   document.querySelector('#current-value').textContent = money(currentValue);
-  document.querySelector('#current-value-breakdown').textContent = `Holdings ${money(holdingsValue)} + cash dividends ${money(cashDividends)}`;
   document.querySelector('#dividend-total').textContent = money(dividendsTotal);
   document.querySelector('#lot-count').textContent = activeBuys.length.toString();
   document.querySelector('#heading-count').textContent = `(${activeBuys.length})`;
@@ -1446,7 +1444,6 @@ function renderReturnBreakdown({ activeBuys, activeDividends, invested, shareGai
   elements.breakdownGain.classList.toggle('negative', shareGain < 0);
   elements.breakdownGain.classList.toggle('positive', shareGain > 0);
   elements.breakdownGain.parentElement.classList.toggle('negative', shareGain < 0);
-  elements.breakdownDividends.textContent = signedMoney(cashDividends);
   elements.breakdownTotal.textContent = signedMoney(totalMade);
   elements.breakdownTotal.classList.toggle('negative', totalMade < 0);
   elements.breakdownIls.textContent = signedMoney(totalProfitIls, 'ILS');
