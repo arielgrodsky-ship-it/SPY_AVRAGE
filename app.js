@@ -1202,11 +1202,12 @@ function render() {
   const activeDividends = dividends.filter((dividend) => !dividend.deleted);
   const shares = activeBuys.reduce((total, buy) => total + buy.shares, 0);
   const invested = activeBuys.reduce((total, buy) => total + buy.shares * buy.price, 0);
-  const currentValue = currentPrice ? shares * currentPrice : 0;
-  const profit = currentPrice ? currentValue - invested : 0;
+  const holdingsValue = currentPrice ? shares * currentPrice : 0;
   const dividendsTotal = activeDividends.reduce((total, dividend) => total + dividend.amount, 0);
-  const totalProfit = profit + dividendsTotal;
-  const returnPercent = invested && (currentPrice || dividendsTotal) ? (totalProfit / invested) * 100 : 0;
+  const currentValue = holdingsValue + dividendsTotal;
+  const shareGain = holdingsValue - invested;
+  const totalMade = currentValue - invested;
+  const returnPercent = invested ? (totalMade / invested) * 100 : 0;
   const investedIls = activeBuys.reduce((total, buy) => {
     const purchaseRate = Number.isFinite(buy.purchaseExchangeRate) && buy.purchaseExchangeRate > 0 ? buy.purchaseExchangeRate : exchangeRate;
     return total + buy.shares * buy.price * purchaseRate;
@@ -1226,8 +1227,8 @@ function render() {
   elements.returnDirection.textContent = returnPercent < 0 ? '▼' : '▲';
   elements.returnDirection.classList.toggle('negative', returnPercent < 0);
   elements.returnDirection.title = returnPercent < 0 ? 'Negative total return' : 'Positive total return';
-  document.querySelector('#profit-usd').textContent = signedMoney(totalProfit);
-  document.querySelector('#profit-usd').classList.toggle('negative', totalProfit < 0);
+  document.querySelector('#profit-usd').textContent = signedMoney(totalMade);
+  document.querySelector('#profit-usd').classList.toggle('negative', totalMade < 0);
   document.querySelector('#profit-ils').textContent = signedMoney(profitIls + dividendsTotal * exchangeRate, 'ILS');
   document.querySelector('#profit-ils').classList.toggle('negative', profitIls + dividendsTotal * exchangeRate < 0);
   document.querySelector('#net-profit-ils').textContent = signedMoney(netProfitIls, 'ILS');
@@ -1236,6 +1237,7 @@ function render() {
   document.querySelector('#shares-caption').textContent = `Across ${shares.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${shares === 1 ? 'share' : 'shares'}`;
   document.querySelector('#invested-value').textContent = money(invested);
   document.querySelector('#current-value').textContent = money(currentValue);
+  document.querySelector('#current-value-breakdown').textContent = `Holdings ${money(holdingsValue)} + dividends ${money(dividendsTotal)}`;
   document.querySelector('#dividend-total').textContent = money(dividendsTotal);
   document.querySelector('#lot-count').textContent = activeBuys.length.toString();
   document.querySelector('#heading-count').textContent = `(${activeBuys.length})`;
@@ -1346,9 +1348,9 @@ function render() {
     shares,
     invested,
     currentValue,
-    shareGain: profit,
+    shareGain,
     dividendsTotal,
-    totalProfit,
+    totalMade,
     totalProfitIls: profitIls + dividendsTotal * exchangeRate,
   });
   drawPriceChart();
@@ -1411,7 +1413,7 @@ function renderBreakEven({ currentPrice, shares, invested }) {
   );
 }
 
-function renderReturnBreakdown({ activeBuys, activeDividends, invested, shareGain, dividendsTotal, totalProfit, totalProfitIls }) {
+function renderReturnBreakdown({ activeBuys, activeDividends, invested, shareGain, dividendsTotal, totalMade, totalProfitIls }) {
   const componentsTotal = invested + Math.abs(shareGain) + dividendsTotal;
   const widths = componentsTotal > 0
     ? [invested, Math.abs(shareGain), dividendsTotal].map((value) => (value / componentsTotal) * 100)
@@ -1426,8 +1428,8 @@ function renderReturnBreakdown({ activeBuys, activeDividends, invested, shareGai
   elements.breakdownGain.classList.toggle('positive', shareGain > 0);
   elements.breakdownGain.parentElement.classList.toggle('negative', shareGain < 0);
   elements.breakdownDividends.textContent = signedMoney(dividendsTotal);
-  elements.breakdownTotal.textContent = signedMoney(totalProfit);
-  elements.breakdownTotal.classList.toggle('negative', totalProfit < 0);
+  elements.breakdownTotal.textContent = signedMoney(totalMade);
+  elements.breakdownTotal.classList.toggle('negative', totalMade < 0);
   elements.breakdownIls.textContent = signedMoney(totalProfitIls, 'ILS');
   elements.breakdownIls.classList.toggle('negative', totalProfitIls < 0);
   elements.returnBar.setAttribute(
