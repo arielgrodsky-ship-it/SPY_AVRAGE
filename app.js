@@ -29,6 +29,8 @@ const elements = {
   dividendDate: document.querySelector('#dividend-date'),
   dividendAmount: document.querySelector('#dividend-amount'),
   dividendReinvested: document.querySelector('#dividend-reinvested'),
+  dividendSharesField: document.querySelector('#dividend-shares-field'),
+  dividendShares: document.querySelector('#dividend-shares'),
   dividendList: document.querySelector('#dividend-list'),
   dividendEmpty: document.querySelector('#dividend-empty'),
   chartTooltip: document.querySelector('#chart-tooltip'),
@@ -964,6 +966,7 @@ function isValidDividend(dividend) {
     && Number.isFinite(dividend.amount)
     && dividend.amount > 0
     && (dividend.reinvested === undefined || typeof dividend.reinvested === 'boolean')
+    && (dividend.shares === undefined || (Number.isFinite(dividend.shares) && dividend.shares > 0))
     && (dividend.updatedAt === undefined || (Number.isFinite(dividend.updatedAt) && dividend.updatedAt >= 0))
     && (dividend.deleted === undefined || typeof dividend.deleted === 'boolean'),
   );
@@ -1200,19 +1203,28 @@ function render() {
   const exchangeRate = numberFrom(elements.exchangeRate);
   const activeBuys = state.buys.filter((buy) => !buy.deleted);
   const activeDividends = dividends.filter((dividend) => !dividend.deleted);
-  const shares = activeBuys.reduce((total, buy) => total + buy.shares, 0);
+  const buyShares = activeBuys.reduce((total, buy) => total + buy.shares, 0);
+  const reinvestedShares = activeDividends.reduce(
+    (total, dividend) => total + (dividend.reinvested === true && Number.isFinite(dividend.shares) ? dividend.shares : 0),
+    0,
+  );
+  const totalShares = buyShares + reinvestedShares;
   const invested = activeBuys.reduce((total, buy) => total + buy.shares * buy.price, 0);
-  const holdingsValue = currentPrice ? shares * currentPrice : 0;
   const dividendsTotal = activeDividends.reduce((total, dividend) => total + dividend.amount, 0);
-  const currentValue = holdingsValue + dividendsTotal;
+  const cashDividends = activeDividends.reduce(
+    (total, dividend) => total + (dividend.reinvested === true ? 0 : dividend.amount),
+    0,
+  );
+  const holdingsValue = currentPrice ? totalShares * currentPrice : 0;
+  const currentValue = holdingsValue + cashDividends;
   const shareGain = holdingsValue - invested;
-  const totalMade = currentValue - invested;
-  const returnPercent = invested ? (totalMade / invested) * 100 : 0;
+  const totalMadeUsd = currentValue - invested;
+  const returnPercent = invested ? (totalMadeUsd / invested) * 100 : 0;
   const investedIls = activeBuys.reduce((total, buy) => {
     const purchaseRate = Number.isFinite(buy.purchaseExchangeRate) && buy.purchaseExchangeRate > 0 ? buy.purchaseExchangeRate : exchangeRate;
     return total + buy.shares * buy.price * purchaseRate;
   }, 0);
-  const currentValueIls = currentPrice ? shares * currentPrice * exchangeRate : 0;
+  const currentValueIls = currentPrice ? totalShares * currentPrice * exchangeRate : 0;
   const profitIls = currentValueIls - investedIls;
   const fxAdjustment = activeBuys.reduce((total, buy) => {
     const purchaseRate = Number.isFinite(buy.purchaseExchangeRate) && buy.purchaseExchangeRate > 0 ? buy.purchaseExchangeRate : exchangeRate;
@@ -1220,24 +1232,25 @@ function render() {
   }, 0);
   const taxableRealGainIls = Math.max(0, profitIls - fxAdjustment);
   const estimatedTaxIls = taxableRealGainIls * 0.25;
-  const netProfitIls = profitIls - estimatedTaxIls + dividendsTotal * exchangeRate;
+  const totalProfitIls = profitIls + cashDividends * exchangeRate;
+  const netProfitIls = totalProfitIls - estimatedTaxIls;
 
   document.querySelector('#return-percent').textContent = `${returnPercent.toFixed(2)}%`;
   document.querySelector('#return-percent').classList.toggle('negative', returnPercent < 0);
   elements.returnDirection.textContent = returnPercent < 0 ? '▼' : '▲';
   elements.returnDirection.classList.toggle('negative', returnPercent < 0);
   elements.returnDirection.title = returnPercent < 0 ? 'Negative total return' : 'Positive total return';
-  document.querySelector('#profit-usd').textContent = signedMoney(totalMade);
-  document.querySelector('#profit-usd').classList.toggle('negative', totalMade < 0);
-  document.querySelector('#profit-ils').textContent = signedMoney(profitIls + dividendsTotal * exchangeRate, 'ILS');
-  document.querySelector('#profit-ils').classList.toggle('negative', profitIls + dividendsTotal * exchangeRate < 0);
+  document.querySelector('#profit-usd').textContent = signedMoney(totalMadeUsd);
+  document.querySelector('#profit-usd').classList.toggle('negative', totalMadeUsd < 0);
+  document.querySelector('#profit-ils').textContent = signedMoney(totalProfitIls, 'ILS');
+  document.querySelector('#profit-ils').classList.toggle('negative', totalProfitIls < 0);
   document.querySelector('#net-profit-ils').textContent = signedMoney(netProfitIls, 'ILS');
   document.querySelector('#net-profit-ils').classList.toggle('negative', netProfitIls < 0);
-  document.querySelector('#average-price').textContent = money(shares ? invested / shares : 0);
-  document.querySelector('#shares-caption').textContent = `Across ${shares.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${shares === 1 ? 'share' : 'shares'}`;
+  document.querySelector('#average-price').textContent = money(totalShares ? invested / totalShares : 0);
+  document.querySelector('#shares-caption').textContent = `Across ${totalShares.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${totalShares === 1 ? 'share' : 'shares'}`;
   document.querySelector('#invested-value').textContent = money(invested);
   document.querySelector('#current-value').textContent = money(currentValue);
-  document.querySelector('#current-value-breakdown').textContent = `Holdings ${money(holdingsValue)} + dividends ${money(dividendsTotal)}`;
+  document.querySelector('#current-value-breakdown').textContent = `Holdings ${money(holdingsValue)} + cash dividends ${money(cashDividends)}`;
   document.querySelector('#dividend-total').textContent = money(dividendsTotal);
   document.querySelector('#lot-count').textContent = activeBuys.length.toString();
   document.querySelector('#heading-count').textContent = `(${activeBuys.length})`;
@@ -1299,7 +1312,7 @@ function render() {
   elements.clearAll.hidden = isEmpty;
   elements.toggleBuyList.hidden = activeBuys.length <= 8;
   elements.toggleBuyList.textContent = showAllBuys ? 'Show less' : `Show all (${activeBuys.length})`;
-  document.querySelector('#return-caption').textContent = currentPrice ? 'Includes logged dividend payouts' : 'Enter a SPY price to see your return';
+  document.querySelector('#return-caption').textContent = currentPrice ? 'Includes cash dividends and reinvested shares' : 'Enter a SPY price to see your return';
 
   elements.dividendList.replaceChildren();
   for (const dividend of [...activeDividends].sort((first, second) => second.date.localeCompare(first.date))) {
@@ -1311,7 +1324,12 @@ function render() {
     amountCell.className = 'numeric';
     amountCell.textContent = money(dividend.amount);
     const reinvestedCell = document.createElement('td');
-    reinvestedCell.textContent = dividend.reinvested ? 'Yes' : 'No';
+    reinvestedCell.textContent = dividend.reinvested === true ? 'Yes' : 'No';
+    const sharesCell = document.createElement('td');
+    sharesCell.className = 'numeric';
+    sharesCell.textContent = dividend.reinvested === true && Number.isFinite(dividend.shares)
+      ? dividend.shares.toLocaleString('en-US', { maximumFractionDigits: 8 })
+      : '—';
     const actionCell = document.createElement('td');
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -1334,7 +1352,7 @@ function render() {
       });
     });
     actionCell.append(remove);
-    row.append(dateCell, amountCell, reinvestedCell, actionCell);
+    row.append(dateCell, amountCell, reinvestedCell, sharesCell, actionCell);
     elements.dividendList.append(row);
   }
   const noDividends = dividends.length === 0;
@@ -1345,13 +1363,14 @@ function render() {
     currentPrice,
     activeBuys,
     activeDividends,
-    shares,
+    shares: totalShares,
     invested,
     currentValue,
     shareGain,
     dividendsTotal,
-    totalMade,
-    totalProfitIls: profitIls + dividendsTotal * exchangeRate,
+    cashDividends,
+    totalMade: totalMadeUsd,
+    totalProfitIls,
   });
   drawPriceChart();
 }
@@ -1413,10 +1432,10 @@ function renderBreakEven({ currentPrice, shares, invested }) {
   );
 }
 
-function renderReturnBreakdown({ activeBuys, activeDividends, invested, shareGain, dividendsTotal, totalMade, totalProfitIls }) {
-  const componentsTotal = invested + Math.abs(shareGain) + dividendsTotal;
+function renderReturnBreakdown({ activeBuys, activeDividends, invested, shareGain, cashDividends, totalMade, totalProfitIls }) {
+  const componentsTotal = invested + Math.abs(shareGain) + cashDividends;
   const widths = componentsTotal > 0
-    ? [invested, Math.abs(shareGain), dividendsTotal].map((value) => (value / componentsTotal) * 100)
+    ? [invested, Math.abs(shareGain), cashDividends].map((value) => (value / componentsTotal) * 100)
     : [0, 0, 0];
   elements.returnBarInvested.style.width = `${widths[0]}%`;
   elements.returnBarGain.style.width = `${widths[1]}%`;
@@ -1427,14 +1446,14 @@ function renderReturnBreakdown({ activeBuys, activeDividends, invested, shareGai
   elements.breakdownGain.classList.toggle('negative', shareGain < 0);
   elements.breakdownGain.classList.toggle('positive', shareGain > 0);
   elements.breakdownGain.parentElement.classList.toggle('negative', shareGain < 0);
-  elements.breakdownDividends.textContent = signedMoney(dividendsTotal);
+  elements.breakdownDividends.textContent = signedMoney(cashDividends);
   elements.breakdownTotal.textContent = signedMoney(totalMade);
   elements.breakdownTotal.classList.toggle('negative', totalMade < 0);
   elements.breakdownIls.textContent = signedMoney(totalProfitIls, 'ILS');
   elements.breakdownIls.classList.toggle('negative', totalProfitIls < 0);
   elements.returnBar.setAttribute(
     'aria-label',
-    `Invested ${money(invested)}, share gain or loss ${signedMoney(shareGain)}, dividends ${signedMoney(dividendsTotal)}.`,
+    `Invested ${money(invested)}, share gain or loss ${signedMoney(shareGain)}, cash dividends ${signedMoney(cashDividends)}.`,
   );
   elements.returnBreakdownEmpty.hidden = activeBuys.length > 0 || activeDividends.length > 0;
 }
@@ -1776,19 +1795,33 @@ elements.form.addEventListener('submit', (event) => {
   elements.shares.focus();
 });
 
+function updateDividendSharesVisibility() {
+  const reinvested = elements.dividendReinvested.checked;
+  elements.dividendSharesField.hidden = !reinvested;
+  elements.dividendShares.required = reinvested;
+  if (!reinvested) elements.dividendShares.value = '';
+}
+
+elements.dividendReinvested.addEventListener('change', updateDividendSharesVisibility);
+updateDividendSharesVisibility();
+
 elements.dividendForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const amount = numberFrom(elements.dividendAmount);
-  if (!amount || !isValidDate(elements.dividendDate.value)) return;
+  const reinvested = elements.dividendReinvested.checked;
+  const shares = numberFrom(elements.dividendShares);
+  if (!amount || !isValidDate(elements.dividendDate.value) || (reinvested && (!Number.isFinite(shares) || shares <= 0))) return;
   dividends.push({
     id: createId(),
     date: elements.dividendDate.value,
     amount,
-    reinvested: elements.dividendReinvested.checked,
+    reinvested,
+    ...(reinvested ? { shares } : {}),
     updatedAt: nextUpdatedAt(state.updatedAt),
   });
   saveDividends();
   elements.dividendForm.reset();
+  updateDividendSharesVisibility();
   render();
 });
 

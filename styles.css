@@ -434,15 +434,18 @@ td.numeric { font-size: 12px; }
 .table-controls { width: 100%; padding-top: 8px; text-align: center; }
 .table-controls[hidden], .table-controls button[hidden] { display: none; }
 .dividends-section .table-wrap { width: 100%; }
-.dividend-table { min-width: 520px; table-layout: fixed; }
-.dividend-table th:nth-child(1), .dividend-table td:nth-child(1) { width: 28%; }
-.dividend-table th:nth-child(2), .dividend-table td:nth-child(2) { width: 27%; }
-.dividend-table th:nth-child(3), .dividend-table td:nth-child(3) { width: 30%; }
-.dividend-table th:nth-child(4), .dividend-table td:nth-child(4) { width: 60px; }
+.dividend-table { min-width: 580px; table-layout: fixed; }
+.dividend-table th:nth-child(1), .dividend-table td:nth-child(1) { width: 23%; }
+.dividend-table th:nth-child(2), .dividend-table td:nth-child(2) { width: 20%; }
+.dividend-table th:nth-child(3), .dividend-table td:nth-child(3) { width: 22%; }
+.dividend-table th:nth-child(4), .dividend-table td:nth-child(4) { width: 20%; }
+.dividend-table th:nth-child(5), .dividend-table td:nth-child(5) { width: 60px; }
 .table-controls .text-button { color: var(--accent); }
 .dividends-section { margin-top: 48px; }
 .dividend-form { align-items: end; }
 .dividend-form .date-field { flex: 1.2; }
+.dividend-shares-field[hidden] { display: none; }
+.dividend-shares-field { flex: 1 1 135px; }
 .reinvest-field { display: inline-flex; min-height: 40px; align-items: center; gap: 7px; color: var(--text-2); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .reinvest-field input { width: 16px; height: 16px; accent-color: var(--accent); }
 .dividend-note { margin: 10px 0 0; color: var(--text-2); font-size: 12px; }
@@ -488,7 +491,7 @@ td.numeric { font-size: 12px; }
   .table-wrap { overflow-x: auto; }
   th, td { padding-right: 8px; padding-left: 8px; }
   .buy-table { min-width: 860px; }
-  .dividend-table { min-width: 520px; }
+  .dividend-table { min-width: 580px; }
   .empty-state { min-width: 0; }
 }
 
