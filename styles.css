@@ -384,8 +384,9 @@ h2 span { color: var(--text-2); font: 500 12px var(--font); }
 .text-button:hover { color: var(--accent); }
 .text-button:disabled { cursor: not-allowed; opacity: .5; }
 
-.buy-form { display: flex; align-items: end; gap: 12px; padding: 17px; }
-.buy-field { flex: 1 1 135px; }
+.buy-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 12px; padding: 17px; }
+.buy-field { min-width: 0; }
+.buy-form .add-button { width: 100%; min-width: 111px; justify-self: end; }
 .buy-field input { width: 100%; height: 40px; padding: 0 11px; outline: none; color: var(--text); font: 500 13px var(--font); }
 .buy-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(182,255,59,.24); }
 .buy-field input::placeholder, .input-wrap input::placeholder { color: rgba(214,211,245,.65); }
@@ -532,8 +533,8 @@ td.numeric { font-size: 12px; }
   .chart-legend { gap: 10px; }
   .insight-card { padding: 18px; }
   .holdings-section, .dividends-section { margin-top: 36px; }
-  .buy-form { flex-wrap: wrap; }
-  .buy-field { min-width: calc(50% - 6px); }
+  .buy-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .buy-field { min-width: 0; }
   .date-field { flex: 1; }
   .add-button { flex: 1; }
   .table-wrap { overflow-x: auto; }
@@ -577,6 +578,7 @@ td.numeric { font-size: 12px; }
   .heatmap-cell { border-radius: 4px; }
   .streak-summary { gap: 9px; }
   .goal-lower-row strong { font-size: 21px; }
+  .buy-form { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 699px) {
