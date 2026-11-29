@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'fieldnotes.spy-tracker.v1';
 const DIVIDEND_STORAGE_KEY = 'fieldnotes.spy-tracker.dividends.v1';
 const SYNC_OWNER_STORAGE_KEY = 'fieldnotes.spy-tracker.sync-owner.v1';
+const PLANNER_STORAGE_KEY = 'fieldnotes.spy-tracker.planner.v1';
 const FIRESTORE_TIMEOUT_MS = 10000;
 const hasLocalQuoteApi = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 let stateWritable = true;
@@ -93,6 +94,34 @@ const elements = {
   signInMessage: document.querySelector('#sign-in-message'),
   syncStatus: document.querySelector('#sync-status'),
   syncConflictDialog: document.querySelector('#sync-conflict-dialog'),
+  buyEditDialog: document.querySelector('#buy-edit-dialog'),
+  buyEditForm: document.querySelector('#buy-edit-form'),
+  buyEditShares: document.querySelector('#buy-edit-shares'),
+  buyEditPrice: document.querySelector('#buy-edit-price'),
+  buyEditDate: document.querySelector('#buy-edit-date'),
+  buyEditRate: document.querySelector('#buy-edit-rate'),
+  buyEditCancel: document.querySelector('#buy-edit-cancel'),
+  dividendEditDialog: document.querySelector('#dividend-edit-dialog'),
+  dividendEditForm: document.querySelector('#dividend-edit-form'),
+  dividendEditDate: document.querySelector('#dividend-edit-date'),
+  dividendEditAmount: document.querySelector('#dividend-edit-amount'),
+  dividendEditReinvested: document.querySelector('#dividend-edit-reinvested'),
+  dividendEditSharesLabel: document.querySelector('#dividend-edit-shares-label'),
+  dividendEditShares: document.querySelector('#dividend-edit-shares'),
+  dividendEditCancel: document.querySelector('#dividend-edit-cancel'),
+  plannerForm: document.querySelector('#planner-form'),
+  plannerContribution: document.querySelector('#planner-contribution'),
+  plannerTarget: document.querySelector('#planner-target'),
+  plannerTargetDate: document.querySelector('#planner-target-date'),
+  plannerReturn: document.querySelector('#planner-return'),
+  plannerYield: document.querySelector('#planner-yield'),
+  plannerPriceGrowth: document.querySelector('#planner-price-growth'),
+  plannerRequiredContribution: document.querySelector('#planner-required-contribution'),
+  plannerRequiredCaption: document.querySelector('#planner-required-caption'),
+  plannerEstimatedDate: document.querySelector('#planner-estimated-date'),
+  plannerEstimatedCaption: document.querySelector('#planner-estimated-caption'),
+  plannerChart: document.querySelector('#planner-chart'),
+  plannerChartEmpty: document.querySelector('#planner-chart-empty'),
 };
 
 let firebaseAuth = null;
@@ -237,6 +266,46 @@ function loadDividends() {
 
 let dividends = loadDividends();
 let showAllBuys = false;
+const DEFAULT_PLANNER_SETTINGS = {
+  monthlyContribution: 0,
+  targetValue: 0,
+  targetDate: '',
+  annualReturn: 11,
+  dividendYield: 1.05,
+  currency: 'USD',
+};
+
+function loadPlannerSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLANNER_STORAGE_KEY));
+    if (saved === null) return { ...DEFAULT_PLANNER_SETTINGS };
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('Invalid saved planner settings');
+    return {
+      monthlyContribution: Number.isFinite(saved.monthlyContribution) && saved.monthlyContribution >= 0 ? saved.monthlyContribution : 0,
+      targetValue: Number.isFinite(saved.targetValue) && saved.targetValue > 0 ? saved.targetValue : 0,
+      targetDate: isValidDate(saved.targetDate) ? saved.targetDate : '',
+      annualReturn: Number.isFinite(saved.annualReturn) && saved.annualReturn >= 0 ? saved.annualReturn : 11,
+      dividendYield: Number.isFinite(saved.dividendYield) && saved.dividendYield >= 0 ? saved.dividendYield : 1.05,
+      currency: saved.currency === 'ILS' ? 'ILS' : 'USD',
+    };
+  } catch {
+    return { ...DEFAULT_PLANNER_SETTINGS };
+  }
+}
+
+function normalizePlannerSettings(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ...DEFAULT_PLANNER_SETTINGS };
+  return {
+    monthlyContribution: Number.isFinite(value.monthlyContribution) && value.monthlyContribution >= 0 ? value.monthlyContribution : 0,
+    targetValue: Number.isFinite(value.targetValue) && value.targetValue > 0 ? value.targetValue : 0,
+    targetDate: isValidDate(value.targetDate) ? value.targetDate : '',
+    annualReturn: Number.isFinite(value.annualReturn) && value.annualReturn >= 0 ? value.annualReturn : 11,
+    dividendYield: Number.isFinite(value.dividendYield) && value.dividendYield >= 0 ? value.dividendYield : 1.05,
+    currency: value.currency === 'ILS' ? 'ILS' : 'USD',
+  };
+}
+
+let plannerSettings = loadPlannerSettings();
 
 function saveState() {
   if (!stateWritable) return false;
@@ -258,6 +327,17 @@ function saveDividends() {
   return persistLocalTrackerData(currentTrackerData(), { sync: true });
 }
 
+function savePlannerSettings() {
+  try {
+    localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(plannerSettings));
+  } catch (error) {
+    setSyncStatus(`Sync blocked: ${error.message}`, 'error');
+    return false;
+  }
+  state.updatedAt = nextUpdatedAt(state.updatedAt);
+  return persistLocalTrackerData(currentTrackerData(), { sync: true });
+}
+
 function updateSaveStatus() {
   const canWrite = stateWritable && dividendsWritable;
   elements.saveStatus.lastChild.textContent = canWrite
@@ -273,6 +353,14 @@ function updateSaveStatus() {
   for (const control of [elements.goalSetButton, elements.goalEditButton, elements.goalAmount, elements.goalSaveButton, elements.goalCancelButton]) {
     control.disabled = !stateWritable;
   }
+  for (const control of [
+    elements.plannerContribution,
+    elements.plannerTarget,
+    elements.plannerTargetDate,
+    elements.plannerReturn,
+    elements.plannerYield,
+  ]) control.disabled = !stateWritable;
+  for (const button of document.querySelectorAll('.currency-button')) button.disabled = !stateWritable;
   elements.clearAll.disabled = !stateWritable;
 }
 
@@ -296,6 +384,7 @@ function currentTrackerData() {
     ...(state.goalAmount === undefined ? {} : { goalAmount: state.goalAmount }),
     quoteUpdatedAt: state.quoteUpdatedAt,
     exchangeRateUpdatedAt: state.exchangeRateUpdatedAt,
+    plannerSettings,
     updatedAt: Number.isFinite(state.updatedAt) ? state.updatedAt : 0,
   };
 }
@@ -316,6 +405,7 @@ function normalizeCloudData(data) {
     currentPrice: data.currentPrice ?? '',
     exchangeRate: data.exchangeRate ?? '',
     ...(data.goalAmount === undefined ? {} : { goalAmount: data.goalAmount }),
+    plannerSettings: normalizePlannerSettings(data.plannerSettings),
     quoteUpdatedAt: Number.isFinite(data.quoteUpdatedAt) ? data.quoteUpdatedAt : null,
     exchangeRateUpdatedAt: Number.isFinite(data.exchangeRateUpdatedAt) ? data.exchangeRateUpdatedAt : null,
     updatedAt,
@@ -350,23 +440,6 @@ function mergeRecordLists(first, second, kind) {
     }
   }
 
-  if (kind === 'buy') {
-    const activeBySignature = new Map();
-    for (const item of records.values()) {
-      if (item.deleted) continue;
-      const signature = buySignature(item);
-      const previous = activeBySignature.get(signature);
-      const itemTime = Number.isFinite(item.updatedAt) ? item.updatedAt : 0;
-      const previousTime = Number.isFinite(previous?.updatedAt) ? previous.updatedAt : 0;
-      if (!previous || itemTime > previousTime || (itemTime === previousTime && item.id.localeCompare(previous.id) < 0)) {
-        activeBySignature.set(signature, item);
-      }
-    }
-    for (const item of records.values()) {
-      if (item.deleted || activeBySignature.get(buySignature(item)) === item) continue;
-      records.set(item.id, { ...item, deleted: true, updatedAt: nextUpdatedAt(item.updatedAt) });
-    }
-  }
   return [...records.values()];
 }
 
@@ -422,6 +495,7 @@ function stableTrackerData(data) {
     ...(data.goalAmount === undefined ? {} : { goalAmount: data.goalAmount }),
     quoteUpdatedAt: data.quoteUpdatedAt,
     exchangeRateUpdatedAt: data.exchangeRateUpdatedAt,
+    plannerSettings: data.plannerSettings || DEFAULT_PLANNER_SETTINGS,
     buys: [...data.buys].sort((first, second) => first.id.localeCompare(second.id)),
     dividends: [...data.dividends].sort((first, second) => first.id.localeCompare(second.id)),
   }));
@@ -438,9 +512,11 @@ function persistLocalTrackerData(data, options = {}) {
   const shouldRender = stableTrackerData(data) !== stableTrackerData(currentTrackerData());
   let previousState;
   let previousDividends;
+  let previousPlanner;
   try {
     previousState = localStorage.getItem(STORAGE_KEY);
     previousDividends = localStorage.getItem(DIVIDEND_STORAGE_KEY);
+    previousPlanner = localStorage.getItem(PLANNER_STORAGE_KEY);
     const nextState = {
       buys: data.buys,
       currentPrice: data.currentPrice,
@@ -452,12 +528,15 @@ function persistLocalTrackerData(data, options = {}) {
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
     localStorage.setItem(DIVIDEND_STORAGE_KEY, JSON.stringify(data.dividends));
+    if (data.plannerSettings) localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(data.plannerSettings));
   } catch (error) {
     try {
       if (previousState === null) localStorage.removeItem(STORAGE_KEY);
       else if (previousState !== undefined) localStorage.setItem(STORAGE_KEY, previousState);
       if (previousDividends === null) localStorage.removeItem(DIVIDEND_STORAGE_KEY);
       else if (previousDividends !== undefined) localStorage.setItem(DIVIDEND_STORAGE_KEY, previousDividends);
+      if (previousPlanner === null) localStorage.removeItem(PLANNER_STORAGE_KEY);
+      else if (previousPlanner !== undefined) localStorage.setItem(PLANNER_STORAGE_KEY, previousPlanner);
     } catch {
       stateWritable = false;
       dividendsWritable = false;
@@ -480,6 +559,7 @@ function persistLocalTrackerData(data, options = {}) {
     updatedAt: data.updatedAt,
   };
   dividends = data.dividends;
+  if (data.plannerSettings) plannerSettings = normalizePlannerSettings(data.plannerSettings);
   elements.currentPrice.value = state.currentPrice;
   elements.exchangeRate.value = state.exchangeRate;
   updateSaveStatus();
@@ -591,6 +671,7 @@ async function resolveInitialCloudData(snapshot, generation) {
     exchangeRate: '',
     quoteUpdatedAt: null,
     exchangeRateUpdatedAt: null,
+    plannerSettings: { ...DEFAULT_PLANNER_SETTINGS },
     updatedAt: 0,
   };
   lastSyncedCloudFingerprint = stableTrackerData(remote);
@@ -628,6 +709,7 @@ async function resolveInitialCloudData(snapshot, generation) {
         exchangeRate: '',
         quoteUpdatedAt: null,
         exchangeRateUpdatedAt: null,
+        plannerSettings: { ...DEFAULT_PLANNER_SETTINGS },
         updatedAt: 0,
       };
       lastSyncedCloudFingerprint = stableTrackerData(remote);
@@ -1279,6 +1361,16 @@ function render() {
       row.append(td);
     }
     const actionCell = document.createElement('td');
+    const rowActions = document.createElement('div');
+    rowActions.className = 'row-actions';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'edit-button';
+    edit.textContent = '✎';
+    edit.disabled = !stateWritable;
+    edit.setAttribute('aria-label', `Edit buy of ${buy.shares} shares at ${money(buy.price)}`);
+    edit.addEventListener('click', () => openBuyEditDialog(buy));
+    rowActions.append(edit);
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'remove-button';
@@ -1286,6 +1378,7 @@ function render() {
     remove.disabled = !stateWritable;
     remove.setAttribute('aria-label', `Remove buy of ${buy.shares} shares at ${money(buy.price)}`);
     remove.addEventListener('click', () => {
+      if (!window.confirm(`Remove this buy of ${buy.shares} shares at ${money(buy.price)}?`)) return;
       state.buys = state.buys.map((item) => item.id === buy.id
         ? { ...item, deleted: true, updatedAt: nextUpdatedAt(item.updatedAt) }
         : item);
@@ -1299,7 +1392,8 @@ function render() {
         render();
       });
     });
-    actionCell.append(remove);
+    rowActions.append(remove);
+    actionCell.append(rowActions);
     row.append(actionCell);
     elements.list.append(row);
   }
@@ -1329,6 +1423,16 @@ function render() {
       ? dividend.shares.toLocaleString('en-US', { maximumFractionDigits: 8 })
       : '—';
     const actionCell = document.createElement('td');
+    const rowActions = document.createElement('div');
+    rowActions.className = 'row-actions';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'edit-button';
+    edit.textContent = '✎';
+    edit.disabled = !dividendsWritable;
+    edit.setAttribute('aria-label', `Edit dividend of ${money(dividend.amount)}`);
+    edit.addEventListener('click', () => openDividendEditDialog(dividend));
+    rowActions.append(edit);
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'remove-button';
@@ -1336,6 +1440,7 @@ function render() {
     remove.disabled = !dividendsWritable;
     remove.setAttribute('aria-label', `Remove dividend of ${money(dividend.amount)}`);
     remove.addEventListener('click', () => {
+      if (!window.confirm(`Remove the ${money(dividend.amount)} dividend from ${formatDate(dividend.date)}?`)) return;
       dividends = dividends.map((item) => item.id === dividend.id
         ? { ...item, deleted: true, updatedAt: nextUpdatedAt(item.updatedAt) }
         : item);
@@ -1349,7 +1454,8 @@ function render() {
         render();
       });
     });
-    actionCell.append(remove);
+    rowActions.append(remove);
+    actionCell.append(rowActions);
     row.append(dateCell, amountCell, reinvestedCell, sharesCell, actionCell);
     elements.dividendList.append(row);
   }
@@ -1379,6 +1485,7 @@ function renderInsights(data) {
   renderDividendCalendar(data.activeDividends, data.dividendsTotal);
   renderBuyingStreak(data.activeBuys);
   renderGoal(data.currentValue);
+  renderPlanner(data.currentValue);
 }
 
 function renderBreakEven({ currentPrice, shares, invested }) {
@@ -1636,6 +1743,182 @@ function renderGoal(currentValue) {
   elements.goalRing.setAttribute('aria-label', `${Math.round(percentage)} percent of goal; current value ${money(currentValue)} of ${money(goal)}.`);
 }
 
+function currencySymbol(currency = plannerSettings.currency) {
+  return currency === 'ILS' ? '₪' : '$';
+}
+
+function plannerValueInUsd(value, currency) {
+  const exchangeRate = numberFrom(elements.exchangeRate);
+  return currency === 'ILS' && exchangeRate ? value / exchangeRate : value;
+}
+
+function plannerValueFromUsd(value, currency) {
+  const exchangeRate = numberFrom(elements.exchangeRate);
+  return currency === 'ILS' && exchangeRate ? value * exchangeRate : value;
+}
+
+function projectedBalance(initialUsd, monthlyUsd, monthlyFactor, months) {
+  let balance = initialUsd;
+  for (let month = 0; month < months; month += 1) {
+    balance = (balance + monthlyUsd) * monthlyFactor;
+  }
+  return balance;
+}
+
+function requiredMonthlyContribution(initialUsd, targetUsd, monthlyFactor, months) {
+  if (months <= 0 || targetUsd <= initialUsd) return 0;
+  if (Math.abs(monthlyFactor - 1) < 0.0000001) return (targetUsd - initialUsd) / months;
+  const growth = Math.pow(monthlyFactor, months);
+  const annuityFactor = monthlyFactor * (growth - 1) / (monthlyFactor - 1);
+  return Math.max(0, (targetUsd - initialUsd * growth) / annuityFactor);
+}
+
+function estimateGoalDate(initialUsd, monthlyUsd, monthlyFactor, targetUsd) {
+  if (targetUsd <= initialUsd) return new Date();
+  if (monthlyUsd <= 0 && monthlyFactor <= 1) return null;
+  const today = new Date();
+  for (let month = 1; month <= 600; month += 1) {
+    const balance = projectedBalance(initialUsd, monthlyUsd, monthlyFactor, month);
+    if (balance >= targetUsd) {
+      const date = new Date(today);
+      date.setMonth(date.getMonth() + month);
+      return date;
+    }
+  }
+  return null;
+}
+
+function updatePlannerCurrencyControls() {
+  const currency = plannerSettings.currency;
+  for (const button of document.querySelectorAll('.currency-button')) {
+    button.classList.toggle('active', button.dataset.currency === currency);
+  }
+  for (const symbol of document.querySelectorAll('.planner-currency-symbol')) symbol.textContent = currencySymbol(currency);
+  for (const label of document.querySelectorAll('.planner-currency-label')) label.textContent = currency;
+  const currencyTitle = currency === 'ILS' ? 'ILS' : 'USD';
+  elements.plannerContribution.setAttribute('aria-label', `Monthly contribution in ${currencyTitle}`);
+  elements.plannerTarget.setAttribute('aria-label', `Target portfolio value in ${currencyTitle}`);
+}
+
+function savePlannerInputState() {
+  const monthly = Number.parseFloat(elements.plannerContribution.value);
+  const target = Number.parseFloat(elements.plannerTarget.value);
+  const annualReturn = Number.parseFloat(elements.plannerReturn.value);
+  const dividendYield = Number.parseFloat(elements.plannerYield.value);
+  plannerSettings.monthlyContribution = Number.isFinite(monthly) && monthly >= 0 ? monthly : 0;
+  plannerSettings.targetValue = Number.isFinite(target) && target > 0 ? target : 0;
+  plannerSettings.targetDate = elements.plannerTargetDate.value;
+  plannerSettings.annualReturn = Number.isFinite(annualReturn) && annualReturn >= 0 ? annualReturn : 11;
+  plannerSettings.dividendYield = Number.isFinite(dividendYield) && dividendYield >= 0 ? dividendYield : 1.05;
+  savePlannerSettings();
+  render();
+}
+
+function drawPlannerChart(initialUsd, monthlyUsd, monthlyFactor, targetUsd) {
+  const svg = elements.plannerChart;
+  const empty = elements.plannerChartEmpty;
+  svg.replaceChildren();
+  if (!targetUsd || targetUsd <= 0) {
+    svg.hidden = true;
+    empty.hidden = false;
+    return;
+  }
+  svg.hidden = false;
+  empty.hidden = true;
+  const plot = { left: 62, right: 770, top: 24, bottom: 224 };
+  const points = [];
+  let balance = initialUsd;
+  points.push({ month: 0, balance });
+  for (let month = 1; month <= 600; month += 1) {
+    balance = (balance + monthlyUsd) * monthlyFactor;
+    if (month % 12 === 0 || balance >= targetUsd) {
+      points.push({ month, balance });
+      if (balance >= targetUsd) break;
+    }
+  }
+  const maxValue = Math.max(targetUsd, ...points.map((point) => point.balance), 1);
+  const yFor = (value) => plot.bottom - (value / maxValue) * (plot.bottom - plot.top);
+  const xFor = (month) => plot.left + (month / Math.max(points[points.length - 1].month, 1)) * (plot.right - plot.left);
+
+  for (let tick = 0; tick <= 4; tick += 1) {
+    const y = plot.top + ((plot.bottom - plot.top) * tick) / 4;
+    const value = maxValue - (maxValue * tick) / 4;
+    svg.append(svgElement('line', { x1: plot.left, x2: plot.right, y1: y, y2: y, class: 'chart-gridline' }));
+    const label = svgElement('text', { x: plot.left - 10, y: y + 4, 'text-anchor': 'end', class: 'chart-axis-label' });
+    const displayValue = plannerValueFromUsd(value, plannerSettings.currency);
+    label.textContent = `${currencySymbol()}${displayValue.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+    svg.append(label);
+  }
+  const targetY = yFor(targetUsd);
+  svg.append(svgElement('line', { x1: plot.left, x2: plot.right, y1: targetY, y2: targetY, class: 'chart-market-line' }));
+  const path = points.map((point, index) => `${index ? 'L' : 'M'} ${xFor(point.month)} ${yFor(point.balance)}`).join(' ');
+  svg.append(svgElement('path', { d: path, class: 'chart-average-line' }));
+  for (const point of points) svg.append(svgElement('circle', { cx: xFor(point.month), cy: yFor(point.balance), r: 2.5, class: 'chart-average-point' }));
+
+  const lastMonth = points[points.length - 1].month;
+  const startLabel = svgElement('text', { x: plot.left, y: 250, 'text-anchor': 'start', class: 'chart-axis-label' });
+  startLabel.textContent = 'Today';
+  const endLabel = svgElement('text', { x: plot.right, y: 250, 'text-anchor': 'end', class: 'chart-axis-label' });
+  endLabel.textContent = `${Math.round(lastMonth / 12)} years`;
+  svg.append(startLabel, endLabel);
+}
+
+function renderPlanner(currentValue) {
+  updatePlannerCurrencyControls();
+  elements.plannerTargetDate.max = '';
+  elements.plannerContribution.value = String(plannerSettings.monthlyContribution || 0);
+  elements.plannerTarget.value = plannerSettings.targetValue ? String(plannerSettings.targetValue) : '';
+  elements.plannerTargetDate.value = plannerSettings.targetDate || '';
+  elements.plannerReturn.value = String(plannerSettings.annualReturn);
+  elements.plannerYield.value = String(plannerSettings.dividendYield);
+
+  const annualReturn = plannerSettings.annualReturn;
+  const dividendYield = plannerSettings.dividendYield;
+  const priceGrowth = annualReturn - dividendYield;
+  elements.plannerPriceGrowth.textContent = `${priceGrowth.toFixed(2)}%`;
+
+  const exchangeRate = numberFrom(elements.exchangeRate);
+  let initialUsd = currentValue;
+  if (!Number.isFinite(initialUsd)) {
+    initialUsd = state.buys.filter((buy) => !buy.deleted).reduce((total, buy) => total + buy.shares * buy.price, 0);
+  }
+  const actualCurrentValue = Number.isFinite(currentValue)
+    ? currentValue
+    : (
+      state.buys.filter((buy) => !buy.deleted).reduce((total, buy) => total + buy.shares * buy.price, 0)
+    );
+  initialUsd = actualCurrentValue;
+  const targetValue = plannerValueInUsd(plannerSettings.targetValue, plannerSettings.currency);
+  const monthlyUsd = plannerValueInUsd(plannerSettings.monthlyContribution, plannerSettings.currency);
+  const monthlyFactor = Math.pow(1 + annualReturn / 100, 1 / 12);
+
+  if (targetValue > 0) {
+    if (plannerSettings.targetDate && isValidDate(plannerSettings.targetDate)) {
+      const today = new Date();
+      const targetDate = new Date(`${plannerSettings.targetDate}T00:00:00`);
+      const months = Math.max(0, (targetDate.getFullYear() - today.getFullYear()) * 12 + targetDate.getMonth() - today.getMonth());
+      const requiredUsd = requiredMonthlyContribution(initialUsd, targetValue, monthlyFactor, months);
+      const requiredDisplay = plannerValueFromUsd(requiredUsd, plannerSettings.currency);
+      elements.plannerRequiredContribution.textContent = `${currencySymbol()}${requiredDisplay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      elements.plannerRequiredCaption.textContent = months > 0 ? `To reach the target by ${formatDate(plannerSettings.targetDate)}.` : 'Choose a future target date.';
+    } else {
+      elements.plannerRequiredContribution.textContent = '—';
+      elements.plannerRequiredCaption.textContent = 'Enter a target date.';
+    }
+
+    const goalDate = estimateGoalDate(initialUsd, monthlyUsd, monthlyFactor, targetValue);
+    elements.plannerEstimatedDate.textContent = goalDate ? formatDate(goalDate.toISOString().slice(0, 10)) : 'Beyond 50 years';
+    elements.plannerEstimatedCaption.textContent = `At ${currencySymbol()}${plannerSettings.monthlyContribution.toLocaleString('en-US', { maximumFractionDigits: 2 })} per month.`;
+  } else {
+    elements.plannerRequiredContribution.textContent = '—';
+    elements.plannerRequiredCaption.textContent = 'Enter a target value.';
+    elements.plannerEstimatedDate.textContent = '—';
+    elements.plannerEstimatedCaption.textContent = 'Enter a contribution and target.';
+  }
+
+  drawPlannerChart(initialUsd, monthlyUsd, monthlyFactor, targetValue);
+}
+
 function exportBackup() {
   const backup = {
     format: 'fieldnotes-spy-tracker',
@@ -1771,17 +2054,128 @@ async function importBackup(file) {
   }
 }
 
+  function todayInputValue() {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  let editingBuyId = null;
+  let editingDividendId = null;
+
+  function openBuyEditDialog(buy) {
+    editingBuyId = buy.id;
+    elements.buyEditShares.value = String(buy.shares);
+    elements.buyEditPrice.value = String(buy.price);
+    elements.buyEditDate.value = buy.date;
+    elements.buyEditRate.value = Number.isFinite(buy.purchaseExchangeRate) ? String(buy.purchaseExchangeRate) : '';
+    elements.buyEditDate.max = todayInputValue();
+    elements.buyEditDialog.showModal();
+    elements.buyEditShares.focus();
+  }
+
+  function openDividendEditDialog(dividend) {
+    editingDividendId = dividend.id;
+    elements.dividendEditDate.value = dividend.date;
+    elements.dividendEditAmount.value = String(dividend.amount);
+    elements.dividendEditReinvested.checked = dividend.reinvested === true;
+    elements.dividendEditShares.value = dividend.reinvested === true && Number.isFinite(dividend.shares) ? String(dividend.shares) : '';
+    elements.dividendEditShares.required = dividend.reinvested === true;
+    elements.dividendEditSharesLabel.hidden = !dividend.reinvested;
+    elements.dividendEditDate.max = todayInputValue();
+    elements.dividendEditDialog.showModal();
+    elements.dividendEditDate.focus();
+  }
+
+  elements.buyEditCancel.addEventListener('click', () => {
+    elements.buyEditDialog.close();
+    editingBuyId = null;
+  });
+
+  elements.dividendEditCancel.addEventListener('click', () => {
+    elements.dividendEditDialog.close();
+    editingDividendId = null;
+  });
+
+  elements.dividendEditReinvested.addEventListener('change', () => {
+    const reinvested = elements.dividendEditReinvested.checked;
+    elements.dividendEditShares.required = reinvested;
+    elements.dividendEditSharesLabel.hidden = !reinvested;
+    if (!reinvested) elements.dividendEditShares.value = '';
+  });
+
+  elements.buyEditForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!editingBuyId) return;
+    const shares = numberFrom(elements.buyEditShares);
+    const price = numberFrom(elements.buyEditPrice);
+    const date = elements.buyEditDate.value;
+    const purchaseExchangeRate = Number.parseFloat(elements.buyEditRate.value);
+    if (!shares || !price || !isValidDate(date) || date > todayInputValue()) return;
+    if (elements.buyEditRate.value && (!Number.isFinite(purchaseExchangeRate) || purchaseExchangeRate <= 0)) return;
+    state.buys = state.buys.map((buy) => {
+      if (buy.id !== editingBuyId) return buy;
+      const { purchaseExchangeRate: existingRate, ...rest } = buy;
+      return {
+        ...rest,
+        shares,
+        price,
+        date,
+        ...(purchaseExchangeRate > 0 ? { purchaseExchangeRate } : {}),
+        updatedAt: nextUpdatedAt(buy.updatedAt),
+      };
+    });
+    if (!saveState()) return;
+    elements.buyEditDialog.close();
+    editingBuyId = null;
+    render();
+  });
+
+  elements.dividendEditForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!editingDividendId) return;
+    const amount = numberFrom(elements.dividendEditAmount);
+    const date = elements.dividendEditDate.value;
+    const reinvested = elements.dividendEditReinvested.checked;
+    const shares = numberFrom(elements.dividendEditShares);
+    if (!amount || !isValidDate(date) || date > todayInputValue()) return;
+    if (reinvested && (!Number.isFinite(shares) || shares <= 0)) return;
+    dividends = dividends.map((dividend) => dividend.id === editingDividendId
+      ? {
+        ...dividend,
+        amount,
+        date,
+        reinvested,
+        ...(reinvested ? { shares } : {}),
+        updatedAt: nextUpdatedAt(dividend.updatedAt),
+      }
+      : dividend);
+    dividends = dividends.map((dividend) => {
+      if (dividend.reinvested === true) return dividend;
+      const { shares: removedShares, ...cashDividend } = dividend;
+      return cashDividend;
+    });
+    if (!saveDividends()) return;
+    elements.dividendEditDialog.close();
+    editingDividendId = null;
+    render();
+  });
+
 elements.form.addEventListener('submit', (event) => {
   event.preventDefault();
   const shares = numberFrom(elements.shares);
   const price = numberFrom(elements.buyPrice);
   if (!shares || !price) return;
+  const buyDate = elements.buyDate.value || new Date().toISOString().slice(0, 10);
+  if (!isValidDate(buyDate) || buyDate > todayInputValue()) return;
   const purchaseExchangeRate = numberFrom(elements.buyExchangeRate) || numberFrom(elements.exchangeRate);
   const buy = {
     id: createId(),
     shares,
     price,
-    date: elements.buyDate.value || new Date().toISOString().slice(0, 10),
+    date: buyDate,
     updatedAt: nextUpdatedAt(state.updatedAt),
   };
   if (purchaseExchangeRate) buy.purchaseExchangeRate = purchaseExchangeRate;
@@ -1801,6 +2195,8 @@ function updateDividendSharesVisibility() {
 
 elements.dividendReinvested.addEventListener('change', updateDividendSharesVisibility);
 updateDividendSharesVisibility();
+elements.buyDate.max = todayInputValue();
+elements.dividendDate.max = todayInputValue();
 
 elements.dividendForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -1808,6 +2204,7 @@ elements.dividendForm.addEventListener('submit', (event) => {
   const reinvested = elements.dividendReinvested.checked;
   const shares = numberFrom(elements.dividendShares);
   if (!amount || !isValidDate(elements.dividendDate.value) || (reinvested && (!Number.isFinite(shares) || shares <= 0))) return;
+  if (elements.dividendDate.value > todayInputValue()) return;
   dividends.push({
     id: createId(),
     date: elements.dividendDate.value,
@@ -1898,6 +2295,38 @@ elements.goalForm.addEventListener('submit', (event) => {
     render();
   }
 });
+
+elements.plannerTargetDate.min = todayInputValue();
+for (const input of [
+  elements.plannerContribution,
+  elements.plannerTarget,
+  elements.plannerTargetDate,
+  elements.plannerReturn,
+  elements.plannerYield,
+]) {
+  input.addEventListener('input', savePlannerInputState);
+  input.addEventListener('change', savePlannerInputState);
+}
+
+for (const button of document.querySelectorAll('.currency-button')) {
+  button.addEventListener('click', () => {
+    const nextCurrency = button.dataset.currency;
+    if (nextCurrency === plannerSettings.currency) return;
+    const exchangeRate = numberFrom(elements.exchangeRate);
+    if (exchangeRate) {
+      if (plannerSettings.currency === 'USD' && nextCurrency === 'ILS') {
+        plannerSettings.monthlyContribution *= exchangeRate;
+        plannerSettings.targetValue *= exchangeRate;
+      } else if (plannerSettings.currency === 'ILS' && nextCurrency === 'USD') {
+        plannerSettings.monthlyContribution /= exchangeRate;
+        plannerSettings.targetValue /= exchangeRate;
+      }
+    }
+    plannerSettings.currency = nextCurrency;
+    savePlannerSettings();
+    render();
+  });
+}
 
 elements.exportBackup.addEventListener('click', exportBackup);
 elements.importBackup.addEventListener('click', () => elements.backupFile.click());

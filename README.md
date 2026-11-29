@@ -4,6 +4,9 @@ A browser-based tracker for SPY buy lots, portfolio value, and estimated returns
 
 ## Portfolio features and backups
 
+- Buy lots and dividends can be corrected in modal edit dialogs. Edits save immediately, require positive values and valid dates, and are synchronized with local storage and Firebase. Future dates are not allowed. Deletes require confirmation and offer undo.
+- The portfolio planner estimates a required monthly contribution and an expected goal date using a configurable monthly contribution, target, target date, 11% default total annual return, and 1.05% dividend yield. All dividends are assumed reinvested, contributions occur at the beginning of each month, and projections are capped at 50 years. USD/ILS displays are available independently of the existing goal ring.
+
 - Export or import a timestamped JSON backup of buy lots, market values, and logged dividends. Imports are validated and can replace or merge with current entries.
 - An optional USD / ILS rate is saved with each new buy. Older lots without a purchase rate use the current rate for ILS calculations.
 - The estimated Israeli capital-gains tax applies 25% to gains remaining after the purchase-to-current USD / ILS adjustment. This is only an estimate: it does not fetch CPI data, account for fees or other tax rules, or replace professional tax advice.

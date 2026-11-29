@@ -259,6 +259,58 @@
             </form>
           </article>
         </div>
+        <section class="planner-card" aria-labelledby="planner-title">
+          <div class="planner-heading">
+            <div>
+              <p class="eyebrow">CONTRIBUTION & GROWTH</p>
+              <h3 id="planner-title">Portfolio planner</h3>
+            </div>
+            <div class="planner-currency" role="group" aria-label="Projection currency">
+              <button type="button" class="currency-button active" data-currency="USD">USD</button>
+              <button type="button" class="currency-button" data-currency="ILS">ILS</button>
+            </div>
+          </div>
+          <form class="planner-form" id="planner-form">
+            <label class="planner-field">
+              <span>Monthly contribution <span class="planner-currency-label">USD</span></span>
+              <span class="input-wrap"><span class="planner-currency-symbol">$</span><input id="planner-contribution" type="number" min="0" step="0.01" inputmode="decimal"></span>
+            </label>
+            <label class="planner-field">
+              <span>Target value <span class="planner-currency-label">USD</span></span>
+              <span class="input-wrap"><span class="planner-currency-symbol">$</span><input id="planner-target" type="number" min="0.01" step="0.01" inputmode="decimal" required></span>
+            </label>
+            <label class="planner-field">
+              <span>Target date</span>
+              <input id="planner-target-date" type="date">
+            </label>
+            <label class="planner-field">
+              <span>Expected annual return</span>
+              <span class="input-wrap"><input id="planner-return" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="11"><span>%</span></span>
+            </label>
+            <label class="planner-field">
+              <span>Dividend yield</span>
+              <span class="input-wrap"><input id="planner-yield" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="1.05"><span>%</span></span>
+            </label>
+          </form>
+          <div class="planner-assumption">Full dividend reinvestment assumed · expected price growth <strong id="planner-price-growth">9.95%</strong></div>
+          <div class="planner-results">
+            <article>
+              <span class="insight-label">REQUIRED MONTHLY CONTRIBUTION</span>
+              <strong id="planner-required-contribution">—</strong>
+              <p id="planner-required-caption">Enter a target date.</p>
+            </article>
+            <article>
+              <span class="insight-label">ESTIMATED GOAL DATE</span>
+              <strong id="planner-estimated-date">—</strong>
+              <p id="planner-estimated-caption">Enter a contribution and target.</p>
+            </article>
+          </div>
+          <div class="planner-chart-card">
+            <svg id="planner-chart" viewBox="0 0 800 260" role="img" aria-label="Projected portfolio growth"></svg>
+            <p class="chart-empty" id="planner-chart-empty">Add a target value to project growth.</p>
+          </div>
+          <p class="planner-disclaimer">Estimate only. Projection assumptions are hypothetical and exclude taxes, fees, inflation, and guaranteed returns.</p>
+        </section>
       </section>
 
       <section class="holdings-section" aria-labelledby="holdings-title">
@@ -362,6 +414,38 @@
     </main>
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <dialog class="edit-dialog" id="buy-edit-dialog" aria-labelledby="buy-edit-title">
+    <form id="buy-edit-form">
+      <p class="eyebrow">EDIT BUY LOT</p>
+      <h2 id="buy-edit-title">Update buy lot</h2>
+      <div class="edit-fields">
+        <label><span>Shares</span><input id="buy-edit-shares" type="number" min="0.000001" step="any" inputmode="decimal" required></label>
+        <label><span>Buy price <small>USD / share</small></span><input id="buy-edit-price" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+        <label><span>Buy date</span><input id="buy-edit-date" type="date" required></label>
+        <label><span>USD / ILS at buy</span><input id="buy-edit-rate" type="number" min="0.0001" step="0.0001" inputmode="decimal"></label>
+      </div>
+      <div class="edit-actions">
+        <button class="text-button" type="button" id="buy-edit-cancel">Cancel</button>
+        <button class="add-button" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="edit-dialog" id="dividend-edit-dialog" aria-labelledby="dividend-edit-title">
+    <form id="dividend-edit-form">
+      <p class="eyebrow">EDIT DIVIDEND</p>
+      <h2 id="dividend-edit-title">Update dividend</h2>
+      <div class="edit-fields">
+        <label><span>Payment date</span><input id="dividend-edit-date" type="date" required></label>
+        <label><span>Net amount <small>USD</small></span><input id="dividend-edit-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+        <label class="edit-reinvested"><input id="dividend-edit-reinvested" type="checkbox"> Reinvested</label>
+        <label id="dividend-edit-shares-label"><span>DRIP shares</span><input id="dividend-edit-shares" type="number" min="0.00000001" step="any" inputmode="decimal"></label>
+      </div>
+      <div class="edit-actions">
+        <button class="text-button" type="button" id="dividend-edit-cancel">Cancel</button>
+        <button class="add-button" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="sync-conflict" id="sync-conflict-dialog" aria-labelledby="sync-conflict-title">
     <form method="dialog">
       <p class="eyebrow">FIRST SYNC</p>
