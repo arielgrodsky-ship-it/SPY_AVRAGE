@@ -28,6 +28,7 @@
           <button class="sync-button" id="sign-in-button" type="button">Sign in with Google</button>
           <span class="sign-in-message" id="sign-in-message" role="status" aria-live="polite" hidden></span>
         </div>
+        <button class="sync-button" id="install-app-button" type="button" hidden>Install app</button>
         <span class="sync-status" id="sync-status" role="status" aria-live="polite" title="Configure Firebase to enable sync">Sync setup needed</span>
         <span class="save-status" id="save-status"><span class="status-dot"></span> Saved on this device</span>
       </div>
@@ -344,6 +345,17 @@
             <span>USD / ILS at buy <span class="field-unit">OPTIONAL</span></span>
             <input id="buy-exchange-rate" name="purchaseExchangeRate" type="number" min="0" step="0.0001" inputmode="decimal" placeholder="Uses current rate">
           </label>
+          <label class="buy-field fee-field">
+            <span>Lot fee <span class="field-unit">OPTIONAL</span></span>
+            <span class="input-wrap"><span id="buy-fee-currency-symbol">$</span><input id="buy-fee" name="fee" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></span>
+          </label>
+          <label class="buy-field fee-currency-field">
+            <span>Fee currency</span>
+            <select id="buy-fee-currency" name="feeCurrency">
+              <option value="USD">USD</option>
+              <option value="ILS">ILS</option>
+            </select>
+          </label>
           <button class="add-button" type="submit"><span aria-hidden="true">+</span> Add buy</button>
         </form>
 
@@ -355,6 +367,7 @@
                 <th scope="col" class="numeric">SHARES</th>
                 <th scope="col" class="numeric">BUY PRICE</th>
                 <th scope="col" class="numeric">INVESTED</th>
+                <th scope="col" class="numeric">FEES</th>
                 <th scope="col" class="numeric">CURRENT VALUE</th>
                 <th scope="col" class="numeric">RETURN</th>
                 <th scope="col"><span class="visually-hidden">Actions</span></th>
@@ -389,6 +402,10 @@
             <span>Net amount <span class="field-unit">USD</span></span>
             <span class="input-wrap"><span>$</span><input id="dividend-amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g. 1.25" required></span>
           </label>
+          <label class="buy-field">
+            <span>Withholding <span class="field-unit">USD OPTIONAL</span></span>
+            <span class="input-wrap"><span>$</span><input id="dividend-withholding" name="withholding" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></span>
+          </label>
           <label class="reinvest-field"><input id="dividend-reinvested" type="checkbox"> Reinvested</label>
           <label class="buy-field dividend-shares-field" id="dividend-shares-field" hidden>
             <span>DRIP shares</span>
@@ -400,7 +417,7 @@
         <div class="table-wrap">
           <table class="dividend-table">
             <thead>
-              <tr><th scope="col">DATE</th><th scope="col" class="numeric">AMOUNT</th><th scope="col">REINVESTED</th><th scope="col" class="numeric">SHARES</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+              <tr><th scope="col">DATE</th><th scope="col" class="numeric">NET</th><th scope="col" class="numeric">WITHHOLDING</th><th scope="col" class="numeric">GROSS</th><th scope="col">REINVESTED</th><th scope="col" class="numeric">SHARES</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
             </thead>
             <tbody id="dividend-list"></tbody>
           </table>
@@ -423,6 +440,8 @@
         <label><span>Buy price <small>USD / share</small></span><input id="buy-edit-price" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
         <label><span>Buy date</span><input id="buy-edit-date" type="date" required></label>
         <label><span>USD / ILS at buy</span><input id="buy-edit-rate" type="number" min="0.0001" step="0.0001" inputmode="decimal"></label>
+        <label><span>Lot fee</span><input id="buy-edit-fee" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        <label><span>Fee currency</span><select id="buy-edit-fee-currency"><option value="USD">USD</option><option value="ILS">ILS</option></select></label>
       </div>
       <div class="edit-actions">
         <button class="text-button" type="button" id="buy-edit-cancel">Cancel</button>
@@ -437,6 +456,7 @@
       <div class="edit-fields">
         <label><span>Payment date</span><input id="dividend-edit-date" type="date" required></label>
         <label><span>Net amount <small>USD</small></span><input id="dividend-edit-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+        <label><span>Withholding <small>USD</small></span><input id="dividend-edit-withholding" type="number" min="0" step="0.01" inputmode="decimal"></label>
         <label class="edit-reinvested"><input id="dividend-edit-reinvested" type="checkbox"> Reinvested</label>
         <label id="dividend-edit-shares-label"><span>DRIP shares</span><input id="dividend-edit-shares" type="number" min="0.00000001" step="any" inputmode="decimal"></label>
       </div>

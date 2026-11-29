@@ -4,6 +4,10 @@ A browser-based tracker for SPY buy lots, portfolio value, and estimated returns
 
 ## Portfolio features and backups
 
+- Buy lots support optional lot fees in USD or ILS. Fees increase the lot's adjusted invested basis and are included in the ILS cost basis at the lot's purchase FX rate.
+- Dividend entries retain the existing net-amount field and support optional withholding in USD. The dividend table shows net, withholding, and derived gross amounts. Withholding is treated as an estimated ILS tax credit.
+- The tax estimate remains an estimate: it does not include CPI, fees beyond recorded lot fees, or personal tax advice.
+
 - Buy lots and dividends can be corrected in modal edit dialogs. Edits save immediately, require positive values and valid dates, and are synchronized with local storage and Firebase. Future dates are not allowed. Deletes require confirmation and offer undo.
 - The portfolio planner estimates a required monthly contribution and an expected goal date using a configurable monthly contribution, target, target date, 11% default total annual return, and 1.05% dividend yield. All dividends are assumed reinvested, contributions occur at the beginning of each month, and projections are capped at 50 years. USD/ILS displays are available independently of the existing goal ring.
 
@@ -30,6 +34,8 @@ The original `fieldnotes.spy-tracker.v1` browser-storage key remains in use for 
 7. Deploy the site, then use **Sign in with Google** on both devices with the same account. If both devices already contain tracker entries, choose how to resolve them on first sync.
 
 The app loads Firebase Web SDK **10.12.5** from the official Firebase CDN. Signing out or being offline does not disable local tracking. Changes are saved to local storage immediately and queued for cloud sync when connected. Export/Import JSON remains available as a manual backup.
+
+The app also registers a same-origin service worker. After one successful visit, it caches the app shell and latest SPY quote JSON for offline use. Buy/dividend edits and planner calculations continue locally while offline and are queued for Firebase sync when connectivity returns. Live quotes and Firebase sign-in require a network connection. New app versions show an in-app Reload now prompt instead of updating unexpectedly.
 
 ## Run locally
 

@@ -13,6 +13,9 @@ const elements = {
   buyPrice: document.querySelector('#buy-price'),
   buyDate: document.querySelector('#buy-date'),
   buyExchangeRate: document.querySelector('#buy-exchange-rate'),
+  buyFee: document.querySelector('#buy-fee'),
+  buyFeeCurrency: document.querySelector('#buy-fee-currency'),
+  buyFeeCurrencySymbol: document.querySelector('#buy-fee-currency-symbol'),
   currentPrice: document.querySelector('#current-price'),
   exchangeRate: document.querySelector('#exchange-rate'),
   spyQuoteStatus: document.querySelector('#spy-quote-status'),
@@ -32,6 +35,7 @@ const elements = {
   dividendReinvested: document.querySelector('#dividend-reinvested'),
   dividendSharesField: document.querySelector('#dividend-shares-field'),
   dividendShares: document.querySelector('#dividend-shares'),
+  dividendWithholding: document.querySelector('#dividend-withholding'),
   dividendList: document.querySelector('#dividend-list'),
   dividendEmpty: document.querySelector('#dividend-empty'),
   chartTooltip: document.querySelector('#chart-tooltip'),
@@ -94,12 +98,15 @@ const elements = {
   signInMessage: document.querySelector('#sign-in-message'),
   syncStatus: document.querySelector('#sync-status'),
   syncConflictDialog: document.querySelector('#sync-conflict-dialog'),
+  installAppButton: document.querySelector('#install-app-button'),
   buyEditDialog: document.querySelector('#buy-edit-dialog'),
   buyEditForm: document.querySelector('#buy-edit-form'),
   buyEditShares: document.querySelector('#buy-edit-shares'),
   buyEditPrice: document.querySelector('#buy-edit-price'),
   buyEditDate: document.querySelector('#buy-edit-date'),
   buyEditRate: document.querySelector('#buy-edit-rate'),
+  buyEditFee: document.querySelector('#buy-edit-fee'),
+  buyEditFeeCurrency: document.querySelector('#buy-edit-fee-currency'),
   buyEditCancel: document.querySelector('#buy-edit-cancel'),
   dividendEditDialog: document.querySelector('#dividend-edit-dialog'),
   dividendEditForm: document.querySelector('#dividend-edit-form'),
@@ -108,6 +115,7 @@ const elements = {
   dividendEditReinvested: document.querySelector('#dividend-edit-reinvested'),
   dividendEditSharesLabel: document.querySelector('#dividend-edit-shares-label'),
   dividendEditShares: document.querySelector('#dividend-edit-shares'),
+  dividendEditWithholding: document.querySelector('#dividend-edit-withholding'),
   dividendEditCancel: document.querySelector('#dividend-edit-cancel'),
   plannerForm: document.querySelector('#planner-form'),
   plannerContribution: document.querySelector('#planner-contribution'),
@@ -344,10 +352,11 @@ function updateSaveStatus() {
     ? ' Saved on this device'
     : ' Saved data could not be read or written. Import a valid backup to continue.';
   elements.saveStatus.classList.toggle('save-error', !canWrite);
-  elements.exportBackup.disabled = !stateWritable || !dividendsWritable;
+  elements.exportBackup.disabled = false;
   elements.form.querySelector('button[type="submit"]').disabled = !stateWritable;
   elements.dividendForm.querySelector('button[type="submit"]').disabled = !dividendsWritable;
   for (const input of elements.form.querySelectorAll('input')) input.disabled = !stateWritable;
+  for (const select of elements.form.querySelectorAll('select')) select.disabled = !stateWritable;
   for (const input of elements.dividendForm.querySelectorAll('input')) input.disabled = !dividendsWritable;
   for (const input of [elements.currentPrice, elements.exchangeRate]) input.disabled = !stateWritable;
   for (const control of [elements.goalSetButton, elements.goalEditButton, elements.goalAmount, elements.goalSaveButton, elements.goalCancelButton]) {
@@ -1032,6 +1041,8 @@ function isValidBuy(buy) {
     && buy.price > 0
     && isValidDate(buy.date)
     && (buy.purchaseExchangeRate === undefined || (Number.isFinite(buy.purchaseExchangeRate) && buy.purchaseExchangeRate > 0))
+    && (buy.fee === undefined || (Number.isFinite(buy.fee) && buy.fee >= 0))
+    && (buy.feeCurrency === undefined || buy.feeCurrency === 'USD' || buy.feeCurrency === 'ILS')
     && (buy.updatedAt === undefined || (Number.isFinite(buy.updatedAt) && buy.updatedAt >= 0))
     && (buy.deleted === undefined || typeof buy.deleted === 'boolean'),
   );
@@ -1048,6 +1059,7 @@ function isValidDividend(dividend) {
     && dividend.amount > 0
     && (dividend.reinvested === undefined || typeof dividend.reinvested === 'boolean')
     && (dividend.shares === undefined || (Number.isFinite(dividend.shares) && dividend.shares > 0))
+    && (dividend.withholding === undefined || (Number.isFinite(dividend.withholding) && dividend.withholding >= 0))
     && (dividend.updatedAt === undefined || (Number.isFinite(dividend.updatedAt) && dividend.updatedAt >= 0))
     && (dividend.deleted === undefined || typeof dividend.deleted === 'boolean'),
   );
@@ -1290,7 +1302,10 @@ function render() {
     0,
   );
   const totalShares = buyShares + reinvestedShares;
-  const invested = activeBuys.reduce((total, buy) => total + buy.shares * buy.price, 0);
+  const invested = activeBuys.reduce((total, buy) => {
+    const fee = Number.isFinite(buy.fee) ? buy.fee : 0;
+    return total + buy.shares * buy.price + (buy.feeCurrency === 'ILS' ? fee / (numberFrom(elements.exchangeRate) || 1) : fee);
+  }, 0);
   const dividendsTotal = activeDividends.reduce((total, dividend) => total + dividend.amount, 0);
   const cashDividends = activeDividends.reduce(
     (total, dividend) => total + (dividend.reinvested === true ? 0 : dividend.amount),
@@ -1303,7 +1318,9 @@ function render() {
   const returnPercent = invested ? (totalMadeUsd / invested) * 100 : 0;
   const investedIls = activeBuys.reduce((total, buy) => {
     const purchaseRate = Number.isFinite(buy.purchaseExchangeRate) && buy.purchaseExchangeRate > 0 ? buy.purchaseExchangeRate : exchangeRate;
-    return total + buy.shares * buy.price * purchaseRate;
+    const fee = Number.isFinite(buy.fee) ? buy.fee : 0;
+    const feeIls = buy.feeCurrency === 'ILS' ? fee : fee * purchaseRate;
+    return total + buy.shares * buy.price * purchaseRate + feeIls;
   }, 0);
   const currentValueIls = currentPrice ? totalShares * currentPrice * exchangeRate : 0;
   const profitIls = currentValueIls - investedIls;
@@ -1314,7 +1331,12 @@ function render() {
   const taxableRealGainIls = Math.max(0, profitIls - fxAdjustment);
   const estimatedTaxIls = taxableRealGainIls * 0.25;
   const totalProfitIls = profitIls + cashDividends * exchangeRate;
-  const netProfitIls = totalProfitIls - estimatedTaxIls;
+  const withholdingIls = activeDividends.reduce((total, dividend) => {
+    const withholding = Number.isFinite(dividend.withholding) ? dividend.withholding : 0;
+    return total + withholding * exchangeRate;
+  }, 0);
+  const withholdingCreditIls = Math.min(estimatedTaxIls, withholdingIls);
+  const netProfitIls = totalProfitIls - Math.max(0, estimatedTaxIls - withholdingCreditIls);
 
   document.querySelector('#return-percent').textContent = `${returnPercent.toFixed(2)}%`;
   document.querySelector('#return-percent').classList.toggle('negative', returnPercent < 0);
@@ -1342,7 +1364,15 @@ function render() {
   const visibleBuys = showAllBuys ? sortedBuys : sortedBuys.slice(0, 8);
   for (const buy of visibleBuys) {
     const row = document.createElement('tr');
-    const buyValue = buy.shares * buy.price;
+    const buyFee = Number.isFinite(buy.fee) ? buy.fee : 0;
+    const buyFeeCurrency = buy.feeCurrency === 'ILS' ? 'ILS' : 'USD';
+    const buyFeeUsd = buyFeeCurrency === 'ILS'
+      ? buyFee / (numberFrom(elements.exchangeRate) || 1)
+      : buyFee;
+    const buyValue = buy.shares * buy.price + buyFeeUsd;
+    const buyFeeText = buyFee
+      ? `${buyFeeCurrency === 'ILS' ? '₪' : '$'}${buyFee.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : '—';
     const lotValue = currentPrice ? buy.shares * currentPrice : 0;
     const lotProfit = currentPrice ? lotValue - buyValue : 0;
     const lotReturn = buyValue && currentPrice ? (lotProfit / buyValue) * 100 : 0;
@@ -1351,6 +1381,7 @@ function render() {
       { text: buy.shares.toFixed(4), className: 'numeric' },
       { text: money(buy.price), className: 'numeric' },
       { text: money(buyValue), className: 'numeric' },
+      { text: buyFeeText, className: 'numeric' },
       { text: currentPrice ? money(lotValue) : '—', className: 'numeric' },
       { text: currentPrice ? `${lotReturn > 0 ? '+' : ''}${lotReturn.toFixed(2)}%` : '—', className: `numeric return-cell ${lotReturn < 0 ? 'negative' : 'positive'}` },
     ];
@@ -1415,6 +1446,13 @@ function render() {
     const amountCell = document.createElement('td');
     amountCell.className = 'numeric';
     amountCell.textContent = money(dividend.amount);
+    const withholdingCell = document.createElement('td');
+    withholdingCell.className = 'numeric';
+    const withholding = Number.isFinite(dividend.withholding) ? dividend.withholding : 0;
+    withholdingCell.textContent = withholding ? money(withholding) : '—';
+    const grossCell = document.createElement('td');
+    grossCell.className = 'numeric';
+    grossCell.textContent = money(dividend.amount + withholding);
     const reinvestedCell = document.createElement('td');
     reinvestedCell.textContent = dividend.reinvested === true ? 'Yes' : 'No';
     const sharesCell = document.createElement('td');
@@ -1456,7 +1494,7 @@ function render() {
     });
     rowActions.append(remove);
     actionCell.append(rowActions);
-    row.append(dateCell, amountCell, reinvestedCell, sharesCell, actionCell);
+    row.append(dateCell, amountCell, withholdingCell, grossCell, reinvestedCell, sharesCell, actionCell);
     elements.dividendList.append(row);
   }
   const noDividends = dividends.length === 0;
@@ -2071,6 +2109,8 @@ async function importBackup(file) {
     elements.buyEditPrice.value = String(buy.price);
     elements.buyEditDate.value = buy.date;
     elements.buyEditRate.value = Number.isFinite(buy.purchaseExchangeRate) ? String(buy.purchaseExchangeRate) : '';
+    elements.buyEditFee.value = Number.isFinite(buy.fee) ? String(buy.fee) : '';
+    elements.buyEditFeeCurrency.value = buy.feeCurrency === 'ILS' ? 'ILS' : 'USD';
     elements.buyEditDate.max = todayInputValue();
     elements.buyEditDialog.showModal();
     elements.buyEditShares.focus();
@@ -2080,6 +2120,7 @@ async function importBackup(file) {
     editingDividendId = dividend.id;
     elements.dividendEditDate.value = dividend.date;
     elements.dividendEditAmount.value = String(dividend.amount);
+    elements.dividendEditWithholding.value = Number.isFinite(dividend.withholding) ? String(dividend.withholding) : '';
     elements.dividendEditReinvested.checked = dividend.reinvested === true;
     elements.dividendEditShares.value = dividend.reinvested === true && Number.isFinite(dividend.shares) ? String(dividend.shares) : '';
     elements.dividendEditShares.required = dividend.reinvested === true;
@@ -2113,17 +2154,21 @@ async function importBackup(file) {
     const price = numberFrom(elements.buyEditPrice);
     const date = elements.buyEditDate.value;
     const purchaseExchangeRate = Number.parseFloat(elements.buyEditRate.value);
+    const fee = Number.parseFloat(elements.buyEditFee.value);
+    const feeCurrency = elements.buyEditFeeCurrency.value === 'ILS' ? 'ILS' : 'USD';
     if (!shares || !price || !isValidDate(date) || date > todayInputValue()) return;
     if (elements.buyEditRate.value && (!Number.isFinite(purchaseExchangeRate) || purchaseExchangeRate <= 0)) return;
     state.buys = state.buys.map((buy) => {
       if (buy.id !== editingBuyId) return buy;
       const { purchaseExchangeRate: existingRate, ...rest } = buy;
+        const { fee: existingFee, feeCurrency: existingFeeCurrency, ...feeRest } = rest;
       return {
-        ...rest,
+        ...feeRest,
         shares,
         price,
         date,
         ...(purchaseExchangeRate > 0 ? { purchaseExchangeRate } : {}),
+        ...(Number.isFinite(fee) && fee >= 0 ? { fee, feeCurrency } : {}),
         updatedAt: nextUpdatedAt(buy.updatedAt),
       };
     });
@@ -2140,18 +2185,22 @@ async function importBackup(file) {
     const date = elements.dividendEditDate.value;
     const reinvested = elements.dividendEditReinvested.checked;
     const shares = numberFrom(elements.dividendEditShares);
+    const withholding = Number.parseFloat(elements.dividendEditWithholding.value);
     if (!amount || !isValidDate(date) || date > todayInputValue()) return;
     if (reinvested && (!Number.isFinite(shares) || shares <= 0)) return;
-    dividends = dividends.map((dividend) => dividend.id === editingDividendId
-      ? {
-        ...dividend,
+    dividends = dividends.map((dividend) => {
+      if (dividend.id !== editingDividendId) return dividend;
+      const { withholding: existingWithholding, shares: existingShares, ...rest } = dividend;
+      return {
+        ...rest,
         amount,
         date,
         reinvested,
+        ...(Number.isFinite(withholding) && withholding >= 0 ? { withholding } : {}),
         ...(reinvested ? { shares } : {}),
         updatedAt: nextUpdatedAt(dividend.updatedAt),
-      }
-      : dividend);
+      };
+    });
     dividends = dividends.map((dividend) => {
       if (dividend.reinvested === true) return dividend;
       const { shares: removedShares, ...cashDividend } = dividend;
@@ -2171,6 +2220,8 @@ elements.form.addEventListener('submit', (event) => {
   const buyDate = elements.buyDate.value || new Date().toISOString().slice(0, 10);
   if (!isValidDate(buyDate) || buyDate > todayInputValue()) return;
   const purchaseExchangeRate = numberFrom(elements.buyExchangeRate) || numberFrom(elements.exchangeRate);
+  const fee = Number.parseFloat(elements.buyFee.value);
+  const feeCurrency = elements.buyFeeCurrency.value === 'ILS' ? 'ILS' : 'USD';
   const buy = {
     id: createId(),
     shares,
@@ -2179,6 +2230,10 @@ elements.form.addEventListener('submit', (event) => {
     updatedAt: nextUpdatedAt(state.updatedAt),
   };
   if (purchaseExchangeRate) buy.purchaseExchangeRate = purchaseExchangeRate;
+  if (Number.isFinite(fee) && fee >= 0) {
+    buy.fee = fee;
+    buy.feeCurrency = feeCurrency;
+  }
   state.buys.push(buy);
   saveState();
   elements.form.reset();
@@ -2197,12 +2252,16 @@ elements.dividendReinvested.addEventListener('change', updateDividendSharesVisib
 updateDividendSharesVisibility();
 elements.buyDate.max = todayInputValue();
 elements.dividendDate.max = todayInputValue();
+elements.buyFeeCurrency.addEventListener('change', () => {
+  elements.buyFeeCurrencySymbol.textContent = elements.buyFeeCurrency.value === 'ILS' ? '₪' : '$';
+});
 
 elements.dividendForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const amount = numberFrom(elements.dividendAmount);
   const reinvested = elements.dividendReinvested.checked;
   const shares = numberFrom(elements.dividendShares);
+  const withholding = Number.parseFloat(elements.dividendWithholding.value);
   if (!amount || !isValidDate(elements.dividendDate.value) || (reinvested && (!Number.isFinite(shares) || shares <= 0))) return;
   if (elements.dividendDate.value > todayInputValue()) return;
   dividends.push({
@@ -2210,6 +2269,7 @@ elements.dividendForm.addEventListener('submit', (event) => {
     date: elements.dividendDate.value,
     amount,
     reinvested,
+    ...(Number.isFinite(withholding) && withholding >= 0 ? { withholding } : {}),
     ...(reinvested ? { shares } : {}),
     updatedAt: nextUpdatedAt(state.updatedAt),
   });
@@ -2356,3 +2416,67 @@ render();
 refreshQuote();
 initializeCloudSync();
 window.setInterval(refreshQuote, hasLocalQuoteApi ? 5 * 60 * 1000 : 15 * 60 * 1000);
+
+let installPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  elements.installAppButton.hidden = false;
+});
+
+elements.installAppButton.addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  elements.installAppButton.hidden = true;
+});
+
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  elements.installAppButton.hidden = true;
+});
+
+window.addEventListener('offline', () => {
+  elements.saveStatus.lastChild.textContent = ' Offline · saved on this device';
+});
+
+window.addEventListener('online', () => {
+  if (stateWritable && dividendsWritable) elements.saveStatus.lastChild.textContent = ' Saved on this device';
+});
+
+function showServiceWorkerUpdate(registration) {
+  const toast = document.createElement('div');
+  toast.className = 'undo-toast';
+  toast.textContent = 'A new app version is ready.';
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.textContent = 'Reload now';
+  reload.addEventListener('click', () => {
+    if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+  });
+  toast.append(reload);
+  elements.toastRegion.append(toast);
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js')
+    .then((registration) => {
+      if (registration.waiting) showServiceWorkerUpdate(registration);
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+            showServiceWorkerUpdate(registration);
+          }
+        });
+      });
+    })
+    .catch((error) => console.error('[Fieldnotes PWA] Service worker registration failed', error));
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    window.location.reload();
+  });
+}
