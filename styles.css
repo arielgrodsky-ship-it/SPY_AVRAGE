@@ -627,9 +627,9 @@ td.numeric { font-size: 12px; }
 :root { --motion-ease: cubic-bezier(.16, 1, .3, 1); }
 
 @keyframes surface-enter {
-  0% { opacity: 0; translate: 0 11px; scale: .99; }
-  68% { opacity: 1; translate: 0 -1px; scale: 1.002; }
-  100% { opacity: 1; translate: 0 0; scale: 1; }
+  0% { opacity: 0; translate: 0 11px; }
+  68% { opacity: 1; translate: 0 -1px; }
+  100% { opacity: 1; translate: 0 0; }
 }
 
 @keyframes toast-enter {
@@ -658,7 +658,7 @@ td.numeric { font-size: 12px; }
 .holdings-section,
 .dividends-section,
 .planner-card {
-  animation: surface-enter .54s var(--motion-ease) both;
+  animation: surface-enter .54s var(--motion-ease) backwards;
 }
 
 .market-panel { animation-delay: 55ms; }
@@ -714,18 +714,17 @@ td.numeric { font-size: 12px; }
   transition: box-shadow .24s ease, transform .24s var(--motion-ease), background-position .62s var(--motion-ease);
 }
 
-.undo-toast { animation: toast-enter .32s var(--motion-ease) both; }
+.undo-toast { animation: toast-enter .32s var(--motion-ease) backwards; }
 .edit-dialog[open],
-.sync-conflict[open] { animation: dialog-enter .34s var(--motion-ease) both; }
+.sync-conflict[open] { animation: dialog-enter .34s var(--motion-ease) backwards; }
 .chart-average-line,
 .chart-purchase-point,
 .chart-purchase-active { transition: stroke-width .22s ease, fill .22s ease, stroke .22s ease; }
 .goal-ring-value { transition: stroke-dashoffset .72s var(--motion-ease); }
 .return-bar > span { transition: width .62s var(--motion-ease); }
 .dividend-month-bar {
-  transform: scaleY(.08);
   transform-origin: center bottom;
-  animation: bar-rise .52s var(--motion-ease) both;
+  animation: bar-rise .52s var(--motion-ease) backwards;
 }
 .dividend-month:nth-child(2) .dividend-month-bar { animation-delay: 25ms; }
 .dividend-month:nth-child(3) .dividend-month-bar { animation-delay: 50ms; }
@@ -738,7 +737,7 @@ td.numeric { font-size: 12px; }
 .dividend-month:nth-child(10) .dividend-month-bar { animation-delay: 225ms; }
 .dividend-month:nth-child(11) .dividend-month-bar { animation-delay: 250ms; }
 .dividend-month:nth-child(12) .dividend-month-bar { animation-delay: 275ms; }
-tbody tr { animation: row-in .34s var(--motion-ease) both; transition: background-color .18s ease; }
+tbody tr { animation: row-in .34s var(--motion-ease) backwards; transition: background-color .18s ease; }
 @keyframes row-in {
   0% { opacity: 0; transform: translate3d(0, 5px, 0) scale(.995); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
@@ -780,4 +779,17 @@ tbody tr { animation: row-in .34s var(--motion-ease) both; transition: backgroun
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
+}
+
+.intro,
+.metric-card,
+.portfolio-strip,
+.chart-card,
+.insight-card,
+.planner-card,
+.holdings-section > .buy-form,
+.holdings-section > .table-wrap,
+.dividends-section > .buy-form,
+.dividends-section > .table-wrap {
+  transform-origin: center;
 }

@@ -2480,3 +2480,59 @@ if ('serviceWorker' in navigator) {
     window.location.reload();
   });
 }
+
+function initializeScrollFocus() {
+  const targets = Array.from(document.querySelectorAll(
+    '.intro, .metric-card, .portfolio-strip, .chart-card, .insight-card, .planner-card, '
+    + '.holdings-section > .buy-form, .holdings-section > .table-wrap, '
+    + '.dividends-section > .buy-form, .dividends-section > .table-wrap',
+  ));
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let scheduledFrame = 0;
+
+  function updateScrollFocus() {
+    scheduledFrame = 0;
+    if (motionPreference.matches) {
+      for (const target of targets) target.style.removeProperty('scale');
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
+
+    const viewportCenter = window.innerHeight / 2;
+    const focusRange = Math.max(window.innerHeight * 0.72, 1);
+    const scales = targets.map((target) => {
+      const bounds = target.getBoundingClientRect();
+      const center = bounds.top + bounds.height / 2;
+      const proximity = Math.max(0, 1 - Math.abs(center - viewportCenter) / focusRange);
+      const easedProximity = proximity * proximity * (3 - 2 * proximity);
+      return 0.994 + easedProximity * 0.012;
+    });
+
+    targets.forEach((target, index) => {
+      target.style.setProperty('scale', scales[index].toFixed(4));
+    });
+  }
+
+  function scheduleScrollFocusUpdate() {
+    if (scheduledFrame) return;
+    scheduledFrame = window.requestAnimationFrame(updateScrollFocus);
+  }
+
+  window.addEventListener('scroll', scheduleScrollFocusUpdate, { passive: true });
+  window.addEventListener('resize', scheduleScrollFocusUpdate, { passive: true });
+  window.addEventListener('pageshow', scheduleScrollFocusUpdate);
+  if (typeof motionPreference.addEventListener === 'function') {
+    motionPreference.addEventListener('change', scheduleScrollFocusUpdate);
+  } else {
+    motionPreference.addListener(scheduleScrollFocusUpdate);
+  }
+
+  const dialogObserver = new MutationObserver(scheduleScrollFocusUpdate);
+  for (const dialog of document.querySelectorAll('dialog')) {
+    dialogObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  }
+
+  scheduleScrollFocusUpdate();
+}
+
+initializeScrollFocus();
