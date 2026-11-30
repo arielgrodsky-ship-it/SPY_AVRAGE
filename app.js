@@ -130,9 +130,6 @@ const elements = {
   plannerEstimatedCaption: document.querySelector('#planner-estimated-caption'),
   plannerChart: document.querySelector('#planner-chart'),
   plannerChartEmpty: document.querySelector('#planner-chart-empty'),
-  taxEstimate: document.querySelector('#estimated-tax-ils'),
-  withholdingCredit: document.querySelector('#withholding-credit-ils'),
-  taxAfterCredit: document.querySelector('#tax-after-credit-ils'),
 };
 
 let firebaseAuth = null;
@@ -1339,8 +1336,7 @@ function render() {
     return total + withholding * exchangeRate;
   }, 0);
   const withholdingCreditIls = Math.min(estimatedTaxIls, withholdingIls);
-  const taxAfterCreditIls = Math.max(0, estimatedTaxIls - withholdingCreditIls);
-  const netProfitIls = totalProfitIls - taxAfterCreditIls;
+  const netProfitIls = totalProfitIls - Math.max(0, estimatedTaxIls - withholdingCreditIls);
 
   document.querySelector('#return-percent').textContent = `${returnPercent.toFixed(2)}%`;
   document.querySelector('#return-percent').classList.toggle('negative', returnPercent < 0);
@@ -1351,9 +1347,6 @@ function render() {
   document.querySelector('#profit-usd').classList.toggle('negative', totalMadeUsd < 0);
   document.querySelector('#profit-ils').textContent = signedMoney(totalProfitIls, 'ILS');
   document.querySelector('#profit-ils').classList.toggle('negative', totalProfitIls < 0);
-  elements.taxEstimate.textContent = money(estimatedTaxIls, 'ILS');
-  elements.withholdingCredit.textContent = money(withholdingCreditIls, 'ILS');
-  elements.taxAfterCredit.textContent = money(taxAfterCreditIls, 'ILS');
   document.querySelector('#net-profit-ils').textContent = signedMoney(netProfitIls, 'ILS');
   document.querySelector('#net-profit-ils').classList.toggle('negative', netProfitIls < 0);
   document.querySelector('#average-price').textContent = money(totalShares ? invested / totalShares : 0);
@@ -1384,23 +1377,21 @@ function render() {
     const lotProfit = currentPrice ? lotValue - buyValue : 0;
     const lotReturn = buyValue && currentPrice ? (lotProfit / buyValue) * 100 : 0;
     const cells = [
-      { text: formatDate(buy.date), label: 'Buy date', className: 'date-cell' },
-      { text: buy.shares.toFixed(4), label: 'Shares', className: 'numeric' },
-      { text: money(buy.price), label: 'Buy price', className: 'numeric' },
-      { text: money(buyValue), label: 'Invested', className: 'numeric' },
-      { text: buyFeeText, label: 'Lot fee', className: 'numeric' },
-      { text: currentPrice ? money(lotValue) : '—', label: 'Current value', className: 'numeric' },
-      { text: currentPrice ? `${lotReturn > 0 ? '+' : ''}${lotReturn.toFixed(2)}%` : '—', label: 'Return', className: `numeric return-cell ${lotReturn < 0 ? 'negative' : 'positive'}` },
+      { text: formatDate(buy.date), className: 'date-cell' },
+      { text: buy.shares.toFixed(4), className: 'numeric' },
+      { text: money(buy.price), className: 'numeric' },
+      { text: money(buyValue), className: 'numeric' },
+      { text: buyFeeText, className: 'numeric' },
+      { text: currentPrice ? money(lotValue) : '—', className: 'numeric' },
+      { text: currentPrice ? `${lotReturn > 0 ? '+' : ''}${lotReturn.toFixed(2)}%` : '—', className: `numeric return-cell ${lotReturn < 0 ? 'negative' : 'positive'}` },
     ];
     for (const cell of cells) {
       const td = document.createElement('td');
-      setCellValue(td, cell.text);
+      td.textContent = cell.text;
       td.className = cell.className;
-      td.dataset.label = cell.label;
       row.append(td);
     }
     const actionCell = document.createElement('td');
-    actionCell.dataset.label = 'Actions';
     const rowActions = document.createElement('div');
     rowActions.className = 'row-actions';
     const edit = document.createElement('button');
@@ -1451,32 +1442,25 @@ function render() {
     const row = document.createElement('tr');
     const dateCell = document.createElement('td');
     dateCell.className = 'date-cell';
-    dateCell.dataset.label = 'Payment date';
-    setCellValue(dateCell, formatDate(dividend.date));
+    dateCell.textContent = formatDate(dividend.date);
     const amountCell = document.createElement('td');
     amountCell.className = 'numeric';
-    amountCell.dataset.label = 'Net received';
-    setCellValue(amountCell, money(dividend.amount));
+    amountCell.textContent = money(dividend.amount);
     const withholdingCell = document.createElement('td');
     withholdingCell.className = 'numeric';
-    withholdingCell.dataset.label = 'Withholding';
     const withholding = Number.isFinite(dividend.withholding) ? dividend.withholding : 0;
-    setCellValue(withholdingCell, withholding ? money(withholding) : '—');
+    withholdingCell.textContent = withholding ? money(withholding) : '—';
     const grossCell = document.createElement('td');
     grossCell.className = 'numeric';
-    grossCell.dataset.label = 'Gross amount';
-    setCellValue(grossCell, money(dividend.amount + withholding));
+    grossCell.textContent = money(dividend.amount + withholding);
     const reinvestedCell = document.createElement('td');
-    reinvestedCell.dataset.label = 'Reinvested';
-    setCellValue(reinvestedCell, dividend.reinvested === true ? 'Yes' : 'No');
+    reinvestedCell.textContent = dividend.reinvested === true ? 'Yes' : 'No';
     const sharesCell = document.createElement('td');
     sharesCell.className = 'numeric';
-    sharesCell.dataset.label = 'DRIP shares';
-    setCellValue(sharesCell, dividend.reinvested === true && Number.isFinite(dividend.shares)
+    sharesCell.textContent = dividend.reinvested === true && Number.isFinite(dividend.shares)
       ? dividend.shares.toLocaleString('en-US', { maximumFractionDigits: 8 })
-      : '—');
+      : '—';
     const actionCell = document.createElement('td');
-    actionCell.dataset.label = 'Actions';
     const rowActions = document.createElement('div');
     rowActions.className = 'row-actions';
     const edit = document.createElement('button');
@@ -1531,13 +1515,6 @@ function render() {
     totalProfitIls,
   });
   drawPriceChart();
-}
-
-function setCellValue(cell, value) {
-  const content = document.createElement('span');
-  content.className = 'cell-value';
-  content.textContent = value;
-  cell.append(content);
 }
 
 function renderInsights(data) {
