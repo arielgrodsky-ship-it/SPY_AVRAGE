@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0A0A18">
+  <meta name="theme-color" content="#0B1220">
   <title>SPY Buy Tracker</title>
   <link rel="icon" type="image/svg+xml" href="img/icon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
   <link rel="apple-touch-icon" href="img/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261130-1">
+  <link rel="stylesheet" href="styles.css?v=20261130-4">
   <script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
   <script defer src="firebase-config.js"></script>
-  <script src="app.js?v=20261130-1" defer></script>
+  <script src="app.js?v=20261130-4" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -24,24 +24,31 @@
         <span>Fieldnotes <span class="brand-divider">/</span> SPY</span>
       </a>
       <div class="topbar-actions">
+        <span class="save-status" id="save-status"><span class="status-dot"></span> Saved on this device</span>
+        <span class="sync-status" id="sync-status" role="status" aria-live="polite" title="Configure Firebase to enable sync">Sync setup needed</span>
+        <button class="sync-button" id="install-app-button" type="button" hidden>Install app</button>
         <div class="sign-in-control">
           <button class="sync-button" id="sign-in-button" type="button">Sign in with Google</button>
           <span class="sign-in-message" id="sign-in-message" role="status" aria-live="polite" hidden></span>
         </div>
-        <button class="sync-button" id="install-app-button" type="button" hidden>Install app</button>
-        <span class="sync-status" id="sync-status" role="status" aria-live="polite" title="Configure Firebase to enable sync">Sync setup needed</span>
-        <span class="save-status" id="save-status"><span class="status-dot"></span> Saved on this device</span>
       </div>
     </header>
 
     <main id="top">
       <section class="intro" aria-labelledby="page-title">
         <div>
-          <p class="eyebrow">YOUR PORTFOLIO, IN ONE PLACE</p>
-          <h1 id="page-title">SPY buy tracker<span class="title-period">.</span></h1>
-          <p class="intro-copy">See what you put in, what it could be worth, and how your buys are doing.</p>
+          <p class="eyebrow">PERSONAL PORTFOLIO TRACKER</p>
+          <h1 id="page-title">SPY portfolio<span class="title-period">.</span></h1>
+          <p class="intro-copy">Holdings, dividends, and an FX-based Israeli tax estimate in one place.</p>
         </div>
-        <div class="market-panel" aria-label="Market prices">
+      </section>
+
+      <section class="market-panel market-bar" aria-label="Market prices">
+        <div class="market-bar-label">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>MARKET</span>
+        </div>
+        <div class="market-bar-content">
           <div class="market-inputs">
             <label class="market-field">
               <span>SPY price <span class="field-unit">USD</span></span>
@@ -52,18 +59,23 @@
               <span class="input-wrap"><span class="ils-prefix">₪</span><input id="exchange-rate" type="number" min="0" step="0.0001" inputmode="decimal" placeholder="Fetching…" aria-label="USD to ILS exchange rate"></span>
             </label>
           </div>
-          <div class="quote-controls">
-            <button class="refresh-button" id="refresh-quote" type="button" aria-label="Refresh market prices" title="Refresh market prices">↻</button>
-            <div class="quote-status" id="quote-status" role="status" aria-live="polite">
-              <span id="spy-quote-status">Fetching SPY quote…</span>
-              <span id="fx-quote-status">Fetching USD / ILS rate…</span>
-            </div>
+        </div>
+        <div class="quote-controls">
+          <div class="quote-status" id="quote-status" role="status" aria-live="polite">
+            <span id="spy-quote-status">Fetching SPY quote…</span>
+            <span id="fx-quote-status">Fetching USD / ILS rate…</span>
           </div>
+          <button class="refresh-button" id="refresh-quote" type="button" aria-label="Refresh market prices" title="Refresh market prices">↻</button>
         </div>
       </section>
 
       <section class="summary-grid" aria-label="Portfolio summary">
         <article class="metric-card metric-primary">
+          <div class="metric-label">PORTFOLIO VALUE <span class="metric-currency">USD</span></div>
+          <div class="metric-value" id="current-value">$0.00</div>
+          <p class="metric-foot">Invested <strong id="invested-value">$0.00</strong></p>
+        </article>
+        <article class="metric-card">
           <div class="metric-label">TOTAL RETURN <span class="metric-icon" id="return-direction" aria-hidden="true">▲</span></div>
           <div class="metric-value" id="return-percent">0.00%</div>
           <p class="metric-foot" id="return-caption">Based on your invested amount</p>
@@ -73,30 +85,21 @@
           <div class="metric-value" id="profit-usd">$0.00</div>
           <p class="metric-foot">Share gain / loss + cash dividends</p>
         </article>
-        <article class="metric-card">
-          <div class="metric-label">TOTAL MADE <span class="metric-currency">ILS</span></div>
-          <div class="metric-value" id="profit-ils">₪0.00</div>
-          <p class="metric-foot">Share gain at buy FX + cash dividends</p>
-          <p class="metric-tax">Est. net after 25% tax <strong id="net-profit-ils">₪0.00</strong></p>
-        </article>
-        <article class="metric-card">
-          <div class="metric-label">AVERAGE BUY <span class="metric-currency">PER SHARE</span></div>
-          <div class="metric-value" id="average-price">$0.00</div>
-          <p class="metric-foot" id="shares-caption">Across 0 shares</p>
+        <article class="metric-card metric-tax-primary">
+          <div class="metric-label">ESTIMATED NET <span class="metric-currency">ILS</span></div>
+          <div class="metric-value" id="net-profit-ils">₪0.00</div>
+          <p class="metric-foot">After estimated tax, less withholding credit</p>
         </article>
       </section>
 
-      <section class="portfolio-strip" aria-label="Portfolio value">
-        <div class="portfolio-item"><span class="strip-label">INVESTED</span><strong id="invested-value">$0.00</strong></div>
-        <span class="strip-divider" aria-hidden="true"></span>
-        <div class="portfolio-item current-value-item">
-          <span class="strip-label">CURRENT VALUE</span>
-          <strong id="current-value">$0.00</strong>
+      <section class="portfolio-strip portfolio-meta" aria-label="Additional portfolio details">
+        <div class="portfolio-item">
+          <span class="strip-label">AVERAGE BUY</span>
+          <strong id="average-price">$0.00</strong>
+          <span class="portfolio-caption" id="shares-caption">Across 0 shares</span>
         </div>
-        <span class="strip-divider" aria-hidden="true"></span>
         <div class="portfolio-item"><span class="strip-label">BUY LOTS</span><strong id="lot-count">0</strong></div>
         <div class="portfolio-item"><span class="strip-label">NET DIVIDENDS</span><strong id="dividend-total">$0.00</strong></div>
-        <p class="portfolio-note">FX-based tax estimate only; excludes CPI, fees, and personal tax advice.</p>
       </section>
 
       <section class="chart-section" aria-labelledby="chart-title">
@@ -122,13 +125,13 @@
       </section>
 
       <section class="insights-section" aria-labelledby="insights-title">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">PORTFOLIO SIGNALS</p>
-            <h2 id="insights-title">Insights</h2>
+        <h2 class="visually-hidden" id="insights-title">Portfolio insights</h2>
+        <div class="dashboard-group performance-group" aria-labelledby="performance-title">
+          <div class="group-heading">
+            <p class="eyebrow">MARKET PERFORMANCE</p>
+            <h2 id="performance-title">Performance</h2>
           </div>
-        </div>
-        <div class="insights-grid">
+          <div class="insights-grid">
           <article class="insight-card" aria-labelledby="break-even-title">
             <p class="eyebrow">BREAK-EVEN GAUGE</p>
             <h3 id="break-even-title">Where SPY sits vs. your cost</h3>
@@ -174,7 +177,14 @@
             </div>
             <p class="insight-empty" id="return-breakdown-empty" hidden>Add buy lots or dividends to see your return breakdown.</p>
           </article>
-
+          </div>
+        </div>
+        <div class="dashboard-group income-tax-group" aria-labelledby="income-tax-title">
+          <div class="group-heading">
+            <p class="eyebrow">DISTRIBUTIONS & ESTIMATES</p>
+            <h2 id="income-tax-title">Income &amp; tax</h2>
+          </div>
+          <div class="insights-grid">
           <article class="insight-card dividend-calendar-card" aria-labelledby="dividend-calendar-title">
             <div class="insight-card-title-row">
               <div>
@@ -202,116 +212,19 @@
               </div>
             </div>
           </article>
-
-          <article class="insight-card buying-streak-card" aria-labelledby="buying-streak-title">
-            <p class="eyebrow">BUYING STREAK</p>
-            <h3 id="buying-streak-title">Your buy history by month</h3>
-            <div class="buy-heatmap" id="buy-heatmap" role="group" aria-label="Monthly buy activity"></div>
-            <p class="insight-empty" id="buying-streak-empty" hidden>Add a buy lot to start your monthly activity history.</p>
-            <div class="streak-summary">
-              <div>
-                <span class="insight-label">STREAK</span>
-                <strong id="buy-streak"></strong>
-              </div>
-              <div>
-                <span class="insight-label">MONTHS WITH A BUY</span>
-                <strong id="buy-months-count"></strong>
-              </div>
-            </div>
-            <p class="buy-count-caption" id="buy-count-caption"></p>
-          </article>
-
-          <article class="insight-card goal-card" aria-labelledby="goal-title">
-            <p class="eyebrow">GOAL RING</p>
-            <h3 id="goal-title">Progress to your goal</h3>
-            <div class="goal-empty" id="goal-empty">
-              <p>Set a portfolio value goal to track your progress.</p>
-              <button class="goal-button" id="goal-set-button" type="button">Set a goal</button>
-            </div>
-            <div class="goal-progress" id="goal-progress" hidden>
-              <div class="goal-ring-wrap">
-                <svg class="goal-ring" id="goal-ring" viewBox="0 0 160 160" role="img" aria-label="Goal progress">
-                  <circle class="goal-ring-track" cx="80" cy="80" r="58"></circle>
-                  <circle class="goal-ring-value" id="goal-ring-value" cx="80" cy="80" r="58"></circle>
-                </svg>
-                <div class="goal-ring-center">
-                  <strong id="goal-percent"></strong>
-                  <span>of goal</span>
-                </div>
-              </div>
-              <p class="goal-current"><strong id="goal-current-value"></strong> <span>of</span> <strong id="goal-target-value"></strong></p>
-              <p class="goal-reached" id="goal-reached" hidden>✓ Goal reached</p>
-              <div class="goal-lower-row">
-                <div>
-                  <span class="insight-label" id="goal-left-label">LEFT TO GO</span>
-                  <strong id="goal-left-value"></strong>
-                </div>
-                <button class="goal-button" id="goal-edit-button" type="button">Edit goal</button>
-              </div>
-            </div>
-            <form class="goal-form" id="goal-form" hidden>
-              <label for="goal-amount">Portfolio value goal <span>USD</span></label>
-              <div class="goal-form-row">
-                <span>$</span>
-                <input id="goal-amount" type="number" min="0.01" step="any" inputmode="decimal" required aria-label="Portfolio value goal in US dollars">
-                <button class="goal-button goal-save-button" type="submit">Save</button>
-                <button class="goal-cancel-button" id="goal-cancel-button" type="button">Cancel</button>
-              </div>
-            </form>
+          <article class="insight-card tax-estimate-card" aria-labelledby="tax-estimate-title">
+            <p class="eyebrow">ISRAELI TAX ESTIMATE</p>
+            <h3 id="tax-estimate-title">Estimated tax &amp; withholding credit</h3>
+            <dl class="tax-estimate-rows">
+              <div><dt>Total profit before estimate</dt><dd id="profit-ils">₪0.00</dd></div>
+              <div><dt>Estimated capital-gains tax (25%)</dt><dd id="estimated-tax-ils">₪0.00</dd></div>
+              <div><dt>Estimated dividend withholding credit</dt><dd id="withholding-credit-ils">₪0.00</dd></div>
+              <div class="tax-estimate-total"><dt>Estimated tax after credit</dt><dd id="tax-after-credit-ils">₪0.00</dd></div>
+            </dl>
+            <p class="tax-disclaimer">Illustrative estimate only. Uses recorded FX and withholding; excludes CPI and other individual tax rules. Withholding is not a confirmed credit or tax advice.</p>
           </article>
         </div>
-        <section class="planner-card" aria-labelledby="planner-title">
-          <div class="planner-heading">
-            <div>
-              <p class="eyebrow">CONTRIBUTION & GROWTH</p>
-              <h3 id="planner-title">Portfolio planner</h3>
-            </div>
-            <div class="planner-currency" role="group" aria-label="Projection currency">
-              <button type="button" class="currency-button active" data-currency="USD">USD</button>
-              <button type="button" class="currency-button" data-currency="ILS">ILS</button>
-            </div>
-          </div>
-          <form class="planner-form" id="planner-form">
-            <label class="planner-field">
-              <span>Monthly contribution <span class="planner-currency-label">USD</span></span>
-              <span class="input-wrap"><span class="planner-currency-symbol">$</span><input id="planner-contribution" type="number" min="0" step="0.01" inputmode="decimal"></span>
-            </label>
-            <label class="planner-field">
-              <span>Target value <span class="planner-currency-label">USD</span></span>
-              <span class="input-wrap"><span class="planner-currency-symbol">$</span><input id="planner-target" type="number" min="0.01" step="0.01" inputmode="decimal" required></span>
-            </label>
-            <label class="planner-field">
-              <span>Target date</span>
-              <input id="planner-target-date" type="date">
-            </label>
-            <label class="planner-field">
-              <span>Expected annual return</span>
-              <span class="input-wrap"><input id="planner-return" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="11"><span>%</span></span>
-            </label>
-            <label class="planner-field">
-              <span>Dividend yield</span>
-              <span class="input-wrap"><input id="planner-yield" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="1.05"><span>%</span></span>
-            </label>
-          </form>
-          <div class="planner-assumption">Full dividend reinvestment assumed · expected price growth <strong id="planner-price-growth">9.95%</strong></div>
-          <div class="planner-results">
-            <article>
-              <span class="insight-label">REQUIRED MONTHLY CONTRIBUTION</span>
-              <strong id="planner-required-contribution">—</strong>
-              <p id="planner-required-caption">Enter a target date.</p>
-            </article>
-            <article>
-              <span class="insight-label">ESTIMATED GOAL DATE</span>
-              <strong id="planner-estimated-date">—</strong>
-              <p id="planner-estimated-caption">Enter a contribution and target.</p>
-            </article>
-          </div>
-          <div class="planner-chart-card">
-            <svg id="planner-chart" viewBox="0 0 800 260" role="img" aria-label="Projected portfolio growth"></svg>
-            <p class="chart-empty" id="planner-chart-empty">Add a target value to project growth.</p>
-          </div>
-          <p class="planner-disclaimer">Estimate only. Projection assumptions are hypothetical and exclude taxes, fees, inflation, and guaranteed returns.</p>
-        </section>
+        </div>
       </section>
 
       <section class="holdings-section" aria-labelledby="holdings-title">
@@ -426,6 +339,98 @@
             <span>Add quarterly SPY payouts to include them in your return.</span>
           </div>
         </div>
+      </section>
+      <section class="planning-section" aria-labelledby="planning-title">
+        <div class="group-heading">
+          <p class="eyebrow">LONG-TERM VIEW</p>
+          <h2 id="planning-title">Planning</h2>
+        </div>
+        <div class="planning-grid">
+          <article class="insight-card buying-streak-card" aria-labelledby="buying-streak-title">
+            <p class="eyebrow">BUYING STREAK</p>
+            <h3 id="buying-streak-title">Monthly buy activity</h3>
+            <div class="buy-heatmap" id="buy-heatmap" role="group" aria-label="Monthly buy activity"></div>
+            <p class="insight-empty" id="buying-streak-empty" hidden>Add a buy lot to start your monthly activity history.</p>
+            <div class="streak-summary">
+              <div><span class="insight-label">STREAK</span><strong id="buy-streak"></strong></div>
+              <div><span class="insight-label">MONTHS WITH A BUY</span><strong id="buy-months-count"></strong></div>
+            </div>
+            <p class="buy-count-caption" id="buy-count-caption"></p>
+          </article>
+          <article class="insight-card goal-card" aria-labelledby="goal-title">
+            <p class="eyebrow">PORTFOLIO GOAL</p>
+            <h3 id="goal-title">Progress to your goal</h3>
+            <div class="goal-empty" id="goal-empty">
+              <p>Set a portfolio value goal to track your progress.</p>
+              <button class="goal-button" id="goal-set-button" type="button">Set a goal</button>
+            </div>
+            <div class="goal-progress" id="goal-progress" hidden>
+              <div class="goal-ring-wrap">
+                <svg class="goal-ring" id="goal-ring" viewBox="0 0 160 160" role="img" aria-label="Goal progress">
+                  <circle class="goal-ring-track" cx="80" cy="80" r="58"></circle>
+                  <circle class="goal-ring-value" id="goal-ring-value" cx="80" cy="80" r="58"></circle>
+                </svg>
+                <div class="goal-ring-center"><strong id="goal-percent"></strong><span>of goal</span></div>
+              </div>
+              <p class="goal-current"><strong id="goal-current-value"></strong> <span>of</span> <strong id="goal-target-value"></strong></p>
+              <p class="goal-reached" id="goal-reached" hidden>✓ Goal reached</p>
+              <div class="goal-lower-row">
+                <div><span class="insight-label" id="goal-left-label">LEFT TO GO</span><strong id="goal-left-value"></strong></div>
+                <button class="goal-button" id="goal-edit-button" type="button">Edit goal</button>
+              </div>
+            </div>
+            <form class="goal-form" id="goal-form" hidden>
+              <label for="goal-amount">Portfolio value goal <span>USD</span></label>
+              <div class="goal-form-row">
+                <span>$</span>
+                <input id="goal-amount" type="number" min="0.01" step="any" inputmode="decimal" required aria-label="Portfolio value goal in US dollars">
+                <button class="goal-button goal-save-button" type="submit">Save</button>
+                <button class="goal-cancel-button" id="goal-cancel-button" type="button">Cancel</button>
+              </div>
+            </form>
+          </article>
+        </div>
+        <section class="planner-card" aria-labelledby="planner-title">
+          <div class="planner-heading">
+            <div>
+              <p class="eyebrow">CONTRIBUTION &amp; GROWTH</p>
+              <h3 id="planner-title">Portfolio planner</h3>
+            </div>
+            <div class="planner-currency" role="group" aria-label="Projection currency">
+              <button type="button" class="currency-button active" data-currency="USD">USD</button>
+              <button type="button" class="currency-button" data-currency="ILS">ILS</button>
+            </div>
+          </div>
+          <form class="planner-form" id="planner-form">
+            <label class="planner-field">
+              <span>Monthly contribution <span class="planner-currency-label">USD</span></span>
+              <span class="input-wrap"><span class="planner-currency-symbol">$</span><input id="planner-contribution" type="number" min="0" step="0.01" inputmode="decimal"></span>
+            </label>
+            <label class="planner-field">
+              <span>Target value <span class="planner-currency-label">USD</span></span>
+              <span class="input-wrap"><span class="planner-currency-symbol">$</span><input id="planner-target" type="number" min="0.01" step="0.01" inputmode="decimal" required></span>
+            </label>
+            <label class="planner-field"><span>Target date</span><input id="planner-target-date" type="date"></label>
+            <label class="planner-field">
+              <span>Expected annual return</span>
+              <span class="input-wrap"><input id="planner-return" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="11"><span>%</span></span>
+            </label>
+            <label class="planner-field">
+              <span>Dividend yield</span>
+              <span class="input-wrap"><input id="planner-yield" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="1.05"><span>%</span></span>
+            </label>
+          </form>
+          <div class="planner-assumption">Full dividend reinvestment assumed · expected price growth <strong id="planner-price-growth">9.95%</strong></div>
+          <div class="planner-results">
+            <article><span class="insight-label">REQUIRED MONTHLY CONTRIBUTION</span><strong id="planner-required-contribution">—</strong><p id="planner-required-caption">Enter a target date.</p></article>
+            <article><span class="insight-label">ESTIMATED GOAL DATE</span><strong id="planner-estimated-date">—</strong><p id="planner-estimated-caption">Enter a contribution and target.</p></article>
+          </div>
+          <div class="planner-chart-card">
+            <svg id="planner-chart" viewBox="0 0 800 260" role="img" aria-label="Projected portfolio growth"></svg>
+            <p class="chart-empty" id="planner-chart-empty">Add a target value to project growth.</p>
+          </div>
+          <p class="planner-disclaimer">Estimate only. Projection assumptions are hypothetical and exclude taxes, fees, inflation, and guaranteed returns.</p>
+        </section>
       </section>
       <footer class="page-footer"><span>FIELDNOTES <span aria-hidden="true">·</span> SPY TRACKER</span><span>Local-first · optional cloud sync</span></footer>
     </main>
