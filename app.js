@@ -2500,12 +2500,18 @@ function initializeScrollFocus() {
 
     const viewportCenter = window.innerHeight / 2;
     const focusRange = Math.max(window.innerHeight * 0.72, 1);
+    const viewportWidth = document.documentElement.clientWidth;
     const scales = targets.map((target) => {
       const bounds = target.getBoundingClientRect();
       const center = bounds.top + bounds.height / 2;
       const proximity = Math.max(0, 1 - Math.abs(center - viewportCenter) / focusRange);
       const easedProximity = proximity * proximity * (3 - 2 * proximity);
-      return 0.994 + easedProximity * 0.012;
+      const currentScale = Number.parseFloat(target.style.scale) || 1;
+      const unscaledWidth = bounds.width / currentScale;
+      const horizontalCenter = bounds.left + bounds.width / 2;
+      const availableScale = (2 * Math.min(horizontalCenter, viewportWidth - horizontalCenter)) / unscaledWidth;
+      const maxScale = Math.max(1, Math.min(1.024, availableScale));
+      return 0.984 + easedProximity * (maxScale - 0.984);
     });
 
     targets.forEach((target, index) => {
