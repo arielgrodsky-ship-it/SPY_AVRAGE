@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spy-tracker-v20261130-1';
+const CACHE_NAME = 'spy-tracker-v20261130-4';
 const APP_SHELL = [
   './',
   './index.html',

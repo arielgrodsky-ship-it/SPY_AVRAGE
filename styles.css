@@ -623,3 +623,161 @@ td.numeric { font-size: 12px; }
   .planner-results { grid-template-columns: minmax(0, 1fr); }
   .planner-heading { align-items: center; }
 }
+
+:root { --motion-ease: cubic-bezier(.16, 1, .3, 1); }
+
+@keyframes surface-enter {
+  0% { opacity: 0; transform: translate3d(0, 11px, 0) scale(.99); }
+  68% { opacity: 1; transform: translate3d(0, -1px, 0) scale(1.002); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes toast-enter {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(.97); }
+  75% { opacity: 1; transform: translate3d(0, -1px, 0) scale(1.005); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes dialog-enter {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(.96); }
+  72% { opacity: 1; transform: translate3d(0, -1px, 0) scale(1.006); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes bar-rise {
+  from { transform: scaleY(.08); opacity: .35; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+.intro > div:first-child,
+.market-panel,
+.metric-card,
+.portfolio-strip,
+.chart-card,
+.insight-card,
+.holdings-section,
+.dividends-section,
+.planner-card {
+  animation: surface-enter .54s var(--motion-ease) both;
+}
+
+.market-panel { animation-delay: 55ms; }
+.metric-card:nth-child(2) { animation-delay: 45ms; }
+.metric-card:nth-child(3) { animation-delay: 90ms; }
+.metric-card:nth-child(4) { animation-delay: 135ms; }
+.portfolio-strip { animation-delay: 110ms; }
+.chart-card { animation-delay: 145ms; }
+.insight-card:nth-child(2) { animation-delay: 45ms; }
+.insight-card:nth-child(3) { animation-delay: 90ms; }
+.insight-card:nth-child(4) { animation-delay: 135ms; }
+.insight-card:nth-child(5) { animation-delay: 180ms; }
+.holdings-section { animation-delay: 200ms; }
+.dividends-section { animation-delay: 235ms; }
+.planner-card { animation-delay: 270ms; }
+
+.metric-card {
+  transition: transform .28s var(--motion-ease), border-color .24s ease, background .24s ease, box-shadow .28s ease;
+}
+
+.chart-card {
+  transition: transform .28s var(--motion-ease), border-color .24s ease, box-shadow .28s ease;
+}
+
+.sync-button,
+.refresh-button,
+.text-button,
+.currency-button,
+.year-button,
+.goal-button,
+.edit-button,
+.remove-button,
+.undo-toast button {
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s var(--motion-ease);
+}
+
+.market-field .input-wrap,
+.buy-field input,
+.buy-field select,
+.goal-form input,
+.planner-field > input,
+.planner-field .input-wrap,
+.edit-fields input:not([type="checkbox"]),
+.edit-fields select {
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.add-button {
+  background-color: var(--accent);
+  background-image: linear-gradient(112deg, transparent 36%, rgba(255,255,255,.4) 49%, transparent 62%);
+  background-position: 140% 0;
+  background-size: 230% 100%;
+  transition: box-shadow .24s ease, transform .24s var(--motion-ease), background-position .62s var(--motion-ease);
+}
+
+.undo-toast { animation: toast-enter .32s var(--motion-ease) both; }
+.edit-dialog[open],
+.sync-conflict[open] { animation: dialog-enter .34s var(--motion-ease) both; }
+.chart-average-line,
+.chart-purchase-point,
+.chart-purchase-active { transition: stroke-width .22s ease, fill .22s ease, stroke .22s ease; }
+.goal-ring-value { transition: stroke-dashoffset .72s var(--motion-ease); }
+.return-bar > span { transition: width .62s var(--motion-ease); }
+.dividend-month-bar {
+  transform: scaleY(.08);
+  transform-origin: center bottom;
+  animation: bar-rise .52s var(--motion-ease) both;
+}
+.dividend-month:nth-child(2) .dividend-month-bar { animation-delay: 25ms; }
+.dividend-month:nth-child(3) .dividend-month-bar { animation-delay: 50ms; }
+.dividend-month:nth-child(4) .dividend-month-bar { animation-delay: 75ms; }
+.dividend-month:nth-child(5) .dividend-month-bar { animation-delay: 100ms; }
+.dividend-month:nth-child(6) .dividend-month-bar { animation-delay: 125ms; }
+.dividend-month:nth-child(7) .dividend-month-bar { animation-delay: 150ms; }
+.dividend-month:nth-child(8) .dividend-month-bar { animation-delay: 175ms; }
+.dividend-month:nth-child(9) .dividend-month-bar { animation-delay: 200ms; }
+.dividend-month:nth-child(10) .dividend-month-bar { animation-delay: 225ms; }
+.dividend-month:nth-child(11) .dividend-month-bar { animation-delay: 250ms; }
+.dividend-month:nth-child(12) .dividend-month-bar { animation-delay: 275ms; }
+tbody tr { animation: row-in .34s var(--motion-ease) both; transition: background-color .18s ease; }
+@keyframes row-in {
+  0% { opacity: 0; transform: translate3d(0, 5px, 0) scale(.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.currency-button:active,
+.year-button:active,
+.add-button:active:not(:disabled),
+.sync-button:active:not(:disabled),
+.refresh-button:active:not(:disabled),
+.goal-button:active:not(:disabled),
+.edit-button:active:not(:disabled),
+.remove-button:active:not(:disabled),
+.undo-toast button:active { transform: scale(.97); }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .metric-card:hover {
+    transform: translate3d(0, -3px, 0) scale(1.006);
+    box-shadow: var(--glass-shadow), 0 16px 32px rgba(0,0,0,.22), 0 0 0 1px rgba(194,255,77,.1);
+  }
+  .chart-card:hover {
+    transform: translate3d(0, -2px, 0);
+    border-color: rgba(194,255,77,.26);
+    box-shadow: var(--glass-shadow), 0 14px 30px rgba(0,0,0,.2);
+  }
+  .refresh-button:hover:not(:disabled) { transform: rotate(45deg); }
+  .add-button:hover:not(:disabled) { background-position: -140% 0; }
+  .chart-purchase-mark:hover .chart-purchase-point { stroke-width: 4; }
+  tbody tr:hover { background-color: rgba(255,255,255,.035); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
