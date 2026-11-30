@@ -2493,7 +2493,9 @@ function initializeScrollFocus() {
   function updateScrollFocus() {
     scheduledFrame = 0;
     if (motionPreference.matches) {
-      for (const target of targets) target.style.removeProperty('scale');
+      for (const target of targets) {
+        if (target.style.scale) target.style.removeProperty('scale');
+      }
       return;
     }
     if (document.querySelector('dialog[open]')) return;
@@ -2505,17 +2507,26 @@ function initializeScrollFocus() {
       const bounds = target.getBoundingClientRect();
       const center = bounds.top + bounds.height / 2;
       const proximity = Math.max(0, 1 - Math.abs(center - viewportCenter) / focusRange);
+      if (proximity === 0) return null;
+
       const easedProximity = proximity * proximity * (3 - 2 * proximity);
+      const depthScale = 1 + easedProximity * 0.016 - Math.sin(Math.PI * proximity) * 0.012;
       const currentScale = Number.parseFloat(target.style.scale) || 1;
       const unscaledWidth = bounds.width / currentScale;
       const horizontalCenter = bounds.left + bounds.width / 2;
       const availableScale = (2 * Math.min(horizontalCenter, viewportWidth - horizontalCenter)) / unscaledWidth;
-      const maxScale = Math.max(1, Math.min(1.024, availableScale));
-      return 0.984 + easedProximity * (maxScale - 0.984);
+      return depthScale > 1 ? Math.min(depthScale, availableScale) : depthScale;
     });
 
     targets.forEach((target, index) => {
-      target.style.setProperty('scale', scales[index].toFixed(4));
+      const scale = scales[index];
+      if (scale === null) {
+        if (target.style.scale) target.style.removeProperty('scale');
+        return;
+      }
+
+      const value = scale.toFixed(4);
+      if (target.style.scale !== value) target.style.setProperty('scale', value);
     });
   }
 
