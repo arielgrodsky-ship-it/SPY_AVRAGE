@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spy-tracker-v20261130-10';
+const CACHE_NAME = 'spy-tracker-v20261201-1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -42,14 +42,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('/spy-price.json') || APP_SHELL.some((path) => new URL(path, self.location.origin).pathname === url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
-        const network = fetch(request).then((response) => {
+        return fetch(request).then((response) => {
           if (response.ok) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
         }).catch(() => cached);
-        return cached || network;
       }),
     );
   }

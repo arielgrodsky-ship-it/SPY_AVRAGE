@@ -1215,15 +1215,30 @@ async function refreshQuote() {
   elements.refreshQuote.disabled = true;
   if (hasLocalQuoteApi) showQuoteStatus(elements.spyQuoteStatus, 'Getting SPY quote…');
   showQuoteStatus(elements.fxQuoteStatus, 'Getting USD / ILS rate…');
-  const spyQuoteRequest = hasLocalQuoteApi
-    ? fetch('/api/spy-price', { cache: 'no-store' }).then(async (response) => {
+  const spyQuoteRequest = (async () => {
+    if (hasLocalQuoteApi) {
+      const response = await fetch('/api/spy-price', { cache: 'no-store' });
       if (!response.ok) throw new Error('SPY quote request failed');
       return response.json();
-    })
-    : fetch(`./spy-price.json?${Date.now()}`, { cache: 'no-store' }).then(async (response) => {
-      if (!response.ok) throw new Error('SPY quote request failed');
+    }
+
+    try {
+      const response = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/SPY?range=1d&interval=1m', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Live SPY quote request failed');
+      const payload = await response.json();
+      const metadata = payload.chart?.result?.[0]?.meta;
+      if (!metadata) throw new Error('Live SPY quote is unavailable');
+      return {
+        price: Number(metadata.regularMarketPrice),
+        currency: metadata.currency,
+        timestamp: Number(metadata.regularMarketTime),
+      };
+    } catch (liveError) {
+      const response = await fetch(`./spy-price.json?${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) throw liveError;
       return response.json();
-    });
+    }
+  })();
   const fxQuoteRequest = hasLocalQuoteApi
     ? fetch('/api/usd-ils', { cache: 'no-store' }).then(async (response) => {
       if (!response.ok) throw new Error('USD / ILS quote request failed');
@@ -2415,7 +2430,7 @@ if (!hasLocalQuoteApi) {
 render();
 refreshQuote();
 initializeCloudSync();
-window.setInterval(refreshQuote, hasLocalQuoteApi ? 5 * 60 * 1000 : 15 * 60 * 1000);
+window.setInterval(refreshQuote, 5 * 60 * 1000);
 
 let installPrompt = null;
 
