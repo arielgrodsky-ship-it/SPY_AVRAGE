@@ -36,7 +36,3 @@ jobs:
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Retry deployment
-        id: retry-deployment
-        if: failure()
-        uses: actions/deploy-pages@v4
